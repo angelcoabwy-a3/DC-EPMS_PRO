@@ -13,6 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Lots 14-15 (2026-11-27): one farm per path, rectifier sections
+
+- `a779882` Building D plant: rectifier groups as 2 sections of 7 x 5 MW
+  with 6 required per section; per-section commands; farm sections and
+  the 1+1 step-up pair carried in the plant parameters.
+- `c1bdd43` Power SLD and What-If: one generator farm per path, sized by
+  ADR-021 rev 3 (2 x (12+1) x 3.2 MW = 26 sets per path, 83.2 MW), each
+  with its own step-up 2 x 80 MVA 1+1, started only by its own utility.
+  Drawing numbers fenced against the design model. Live Building D
+  texts survive SLD redraws.
+- **DC-EPMS-077 (LOW, open)**: `tests/test_telemetry_perf.py::
+  test_anomaly_log_trim_is_constant_time` fails now and then inside a
+  full suite run (wall-clock budget) and passes alone. Seen twice under
+  the v2 site model on Linux. Not a product defect; the test needs a
+  steadier timing method.
+- Floors (Linux, Python 3.13): pytest 2169 passed (3 pre-existing
+  optimizer errors); vitest 997 / 62 files.
+
 ### Lots 11-13 (2026-11-27): Building D live, operable, drilled (ADR-023)
 
 - `dde01c7` style: ruff format and mypy fixes on four files that predate

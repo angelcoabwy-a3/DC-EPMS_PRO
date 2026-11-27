@@ -289,10 +289,20 @@ LOTS 11-13 (2026-11-27, ADR-023): dde01c7 style + mypy fixes on four
   BLDG D-A / D-B tabs, standby farm no longer painted critical.
   Floors (Linux): pytest 2164 / vitest 986 (61 files). Live: DRILL-12
   PASS 100 x3, DRILL-13 PASS 100.
-NEXT: per-path farms drawn in the SLD + farm block on ADR-021 rev 3
-  sizing, rectifier sections (2 x 7) in the plant, operator fps check on
-  the G14, DC-EPMS-068 closing lote, DC-EPMS-057 UPS sizing in
-  site_model. Meta debrief 404 still to confirm on Render.
+LOTS 14-15 (2026-11-27, ADR-023 addendum): a779882 plant rectifier
+  groups = 2 sections x 7 x 5 MW, 6 required each (UNIT_OUT_S1/S2,
+  UNIT_IN_S1/S2), farm 2 x 13 (12 req) + step-up 2 x 80 MVA 1+1 in
+  Params. c1bdd43 SLD + What-If: one farm per path (gen_farm_d /
+  gen_farm_d_b, own sections + step-up, started by its own utility),
+  sizing from core/bldg_d_design.js fenced by test_bldg_d_design_js.py
+  (26 sets per path), old N+2 heuristic no longer drawn; expanded farm
+  = 26 cubicles + collector (section-to-step-up ties not defined in
+  ADR-021). DC-EPMS-077 OPEN: test_anomaly_log_trim_is_constant_time is
+  timing-flaky in full suite runs (passes alone). Floors (Linux):
+  pytest 2169 / vitest 997 (62 files).
+NEXT: operator fps check on the G14, DC-EPMS-068 closing lote,
+  DC-EPMS-057 UPS sizing in site_model, DC-EPMS-077, farm telemetry
+  component for path B. Meta debrief 404 still to confirm on Render.
 Hackathon (Oct 26 - Nov 4): MOP Verification submitted 2026-11-03;
   that work predates this block and lives in README + git history.
 ```
