@@ -421,9 +421,12 @@ function _designSection(id) {
         util_d: ['35 kV INTAKE', '3-phase AC utility feed for Building D (the LAST point where phase vocabulary applies).'],
         rpp_d1: ['DC DISTRIBUTION · A + B', '800 VDC RPP fed from both DC buses; every GB300 NVL144 rack (200 kW) takes feed A and feed B.'],
         rpp_d2: ['DC DISTRIBUTION · A + B', '800 VDC RPP fed from both DC buses; every GB300 NVL144 rack (200 kW) takes feed A and feed B.'],
-        gen_farm_d: ['GENSET FARM · 13.8 kV', 'N+2 farm of 3.2 MW MV units on paralleling switchgear: ANSI 25 sync check, dead-bus black-start priority, PLC load shedding <100 ms. >50 MW is never one prime mover.'],
-        mv_bus_d: ['MV PARALLELING BUS', '13.8 kV arc-resistant switchgear; every unit closes via its 52 breaker only on ANSI 25 permissive.'],
-        stepup_d: ['STEP-UP 13.8→35 kV', 'Farm voltage matched to the rectifier AC intake — never tie 13.8 kV onto a 35 kV bus directly.'],
+        gen_farm_d: ['GENERATOR FARM D-A · 13.8 kV', 'Path A standby farm (ADR-021 rev 3): 2 bus sections × (12 + 1) × 3.2 MW = 26 sets, 83.2 MW; 76.8 MW with one set out in every section. Paralleling with ANSI 25 sync check, dead-bus black start.'],
+        gen_farm_d_b: ['GENERATOR FARM D-B · 13.8 kV', 'Path B standby farm, same design as D-A: 2 × (12 + 1) × 3.2 MW = 26 sets. Started by the loss of utility D-B only (2N: each path has its own generation).'],
+        mv_bus_d: ['13.8 kV BUS SECTIONS · D-A', '2 sections per path, 2,000 A each (1,492 A continuous, 75 %). One section can be maintained while the path runs.'],
+        mv_bus_d_b: ['13.8 kV BUS SECTIONS · D-B', '2 sections, 2,000 A each, as on path A.'],
+        stepup_d: ['STEP-UP 13.8→35 kV · D-A', '2 × 80 MVA, 1+1: either unit carries the whole path demand (71.3 MVA). Section-to-transformer arrangement is not defined in ADR-021.'],
+        stepup_d_b: ['STEP-UP 13.8→35 kV · D-B', '2 × 80 MVA, 1+1, as on path A.'],
     };
     const [title, body] = SPECS[id] || ['PHASE 2 DESIGN', 'Path C2 design scope.'];
     return `<div class="eng-section eng-design" data-eng="design">
@@ -437,7 +440,8 @@ function _designSection(id) {
 // ─── Dispatcher ────────────────────────────────────────────────────
 const _P2_IDS = new Set(['util_d', 'mv_rect_d', 'sscb_d', 'dc_bus_d', 'bess_d',
     'util_d_b', 'mv_rect_d_b', 'sscb_d_b', 'dc_bus_d_b', 'bess_d_b',
-    'rpp_d1', 'rpp_d2', 'hall_d', 'gen_farm_d', 'mv_bus_d', 'stepup_d']);
+    'rpp_d1', 'rpp_d2', 'hall_d', 'gen_farm_d', 'mv_bus_d', 'stepup_d',
+    'gen_farm_d_b', 'mv_bus_d_b', 'stepup_d_b']);
 
 /**
  * DC-EPMS-068 "vida 1": the UPS bank opened into its blocks. One row

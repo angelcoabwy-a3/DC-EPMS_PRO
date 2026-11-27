@@ -73,7 +73,8 @@ import { createN1Overlay } from '../core/n1_overlay.js';
 import {
     startRecording, snapshotAt, range as recorderRange,
 } from '../core/flight_recorder.js';
-import { budgetCaption, gensetFarmSizing, farmUnits } from '../core/power_budget.js';
+import { budgetCaption } from '../core/power_budget.js';
+import { farmOfPath, farmSizingText, rectifierText, BLDG_D_DESIGN } from '../core/bldg_d_design.js';
 
 let _initialized = false;
 let _unsubTelemetry = null;
@@ -253,6 +254,15 @@ function _applyTopology(data) {
     }
 }
 
+// Last live Building D texts (lots 11 / 14), re-applied after a redraw
+// in LIVE mode only (What-If shows the design placeholders).
+let _p2Live = {};
+
+function _reapplyP2Live() {
+    if (_mode !== 'live') return;
+    for (const [k, v] of Object.entries(_p2Live)) _setMetric(k, v);
+}
+
 function _setMetric(key, value) {
     // Updates the flat-SVG <text> wherever the metric key appears.
     document.querySelectorAll(`[data-sld-metric="${key}"]`)
@@ -305,8 +315,13 @@ function _onTelemetryFrame(payload) {
     if (payload && payload.channels) {
         _applyTelemetry(payload.channels);
         _updateSparklines(payload.channels);
-        // Lot 11: live numbers on the Building D branch.
-        for (const [k, v] of Object.entries(metricsFromChannels(payload.channels))) _setMetric(k, v);
+        // Lot 11: live numbers on the Building D branch. Cached, because
+        // the stream only resends what changed and a redraw of the SLD
+        // (farm state change, lot 14) starts from the placeholders.
+        for (const [k, v] of Object.entries(metricsFromChannels(payload.channels))) {
+            _p2Live[k] = v;
+            _setMetric(k, v);
+        }
     }
     // HMI H4: live alarms ride the telemetry cadence (throttled).
     _pollAlarms();
@@ -342,9 +357,12 @@ const _FLAT = {
     spineY: { A: 232, B: 540 },
     // 2N Building D (DC-EPMS-076): path D-A on spineY, path D-B on spineYB.
     phase2: { spineY: 880, spineYB: 1140, headerY: 766, dividerY: 726, fenceX: 484 },
-    // 50 MW track: genset farm row + power-budget caption block.
-    farm: { busY: 1440, genY: 1510, tieX: 304 },
-    viewBox: '0 0 1200 1590',
+    // Lot 14: one generator farm per path (ADR-021 rev 3). Farm D-A on
+    // the left (riser up the left margin to its step-up below row A),
+    // farm D-B on the right (riser into its step-up below row B); the
+    // power budget sits under the farms.
+    farm: { busY: 1440, tieX: 304, riserAX: 12, riserBX: 650, linkBY: 1360, budgetY: 1580 },
+    viewBox: '0 0 1200 1670',
 };
 
 // Node types that are operable breakers — clickable in the control plane.
@@ -593,7 +611,7 @@ function _flatPhase2() {
         _flatNode(`util_d${sfx}`, 'util', `UTILITY D-${letter} · 35 kV AC`, T.util, y,
             [{ key: `util_d${sfx}-kv`, text: '35.0 kV' }, { key: `util_d${sfx}-kw`, text: '— kW' }],
             { breaker: false }),
-        _flatNode(`mv_rect_d${sfx}`, 'rectifier', `MV RECTIFIER GROUP ${letter} · 14 × 5 MW`, T.gen, y,
+        _flatNode(`mv_rect_d${sfx}`, 'rectifier', `MV RECTIFIER GROUP ${letter} · ${rectifierText()}`, T.gen, y,
             [{ key: `mv_rect_d${sfx}-load`, text: '— MW' }], { breaker: false }),
         _flatNode(`sscb_d${sfx}`, 'sscb', `SSCB D-${letter} · IEC 60947-2`, T.ats, y,
             [{ key: `sscb_d${sfx}-state`, text: 'CLOSED' },
@@ -638,12 +656,15 @@ function _flatPhase2() {
  * rating, NFPA 110 state strip — one cubicle per INSTALLED unit, so
  * the drawing still cannot lie about capacity.
  */
-let _farmLod = 0;   // 0 = collapsed lineup block | 1 = per-unit focus
+let _farmStatesDrawn = '';   // farm states the lineups last printed (lot 14)
+let _farmLod = 0;   // 0 = both farms collapsed | 'a' / 'b' = that farm per unit
 
-// Focused viewBox: the farm band only (budget block through captions).
-const _FARM_FOCUS_VIEWBOX = '40 1318 1140 264';
+// Focused viewBox: the farm band only (risers through captions).
+const _FARM_FOCUS_VIEWBOX = '40 1300 1140 300';
 
-const _FARM_GEOM = { busL: 86, busR: 1114 };
+const _FARM_GEOM = { busL: 86, busR: 1114, mid: 600 };
+// Collapsed lineup of each path's farm (x range).
+const _FARM_SPAN = { a: [86, 584], b: [616, 1114] };
 
 // 52 = ANSI device number for the power circuit breaker. At farm
 // density the per-unit 52s are compact marks; the bus tie keeps the
@@ -654,28 +675,69 @@ function _breaker52(x, y, labeled) {
         + (labeled ? `<text class="pf-glyph pf-glyph-sm" x="${x}" y="${y + 4}">52</text>` : '');
 }
 
-// The MV-bus tie chain is identical at both LODs: bus -> labeled 52
-// -> step-up xfmr -> the rectifier's 35 kV AC side (S-VOCAB-01: the
-// farm is AC plant; it never touches the DC fence).
-function _farmTie() {
+// Step-up 13.8 -> 35 kV of one path, just below its rectifier row:
+// the farm is AC plant and joins the rectifier's 35 kV AC side
+// (S-VOCAB-01: it never touches the DC fence). The 1+1 pair is one
+// symbol; ADR-021 does not define which section feeds which unit.
+function _stepUp(sfx, y) {
     const F = _FLAT.farm;
-    const S = _FLAT.phase2.spineY;
-    const wires =
-        wire([[F.tieX, F.busY - 6], [F.tieX, F.busY - 36]], 'pf-ac')
-        + wire([[F.tieX, F.busY - 58], [F.tieX, S + 96]], 'pf-ac')
-        + wire([[F.tieX, S + 52], [F.tieX, S]], 'pf-ac');
-    // The same step-up also backs rectifier group B (dot = tap onto its
-    // 35 kV AC side). The design has one farm per path (DC-EPMS-076).
-    const tapB = `<circle class="pf-tap" cx="${F.tieX}" cy="${_FLAT.phase2.spineYB}" r="4"/>`;
-    return wires + tapB
-        + _breaker52(F.tieX, F.busY - 47, true)
-        + `<g class="sld-node pf-node" data-sld-node="stepup_d">`
-        + symbol('xfmr', F.tieX, S + 74)
-        + `<text class="pf-name" x="${F.tieX + 118}" y="${S + 72}">STEP-UP 13.8→35 kV</text>`
+    const st = BLDG_D_DESIGN.stepup;
+    return `<g class="sld-node pf-node" data-sld-node="stepup_d${sfx}">`
+        + symbol('xfmr', F.tieX, y + 74)
+        + `<text class="pf-name" x="${F.tieX - 30}" y="${y + 72}" style="text-anchor:end">STEP-UP 13.8→35 kV</text>`
+        + `<text class="pf-caption" x="${F.tieX - 30}" y="${y + 88}" style="text-anchor:end">`
+        + `${st.units} × ${st.mva} MVA · ${escapeHTML(st.redundancy)}</text>`
         + `</g>`;
 }
 
-// Shared budget caption block (printed at both LODs — single source).
+// Risers: farm D-A up the left margin to its step-up below row A;
+// farm D-B up to its step-up below row B. No crossing between them.
+function _farmTies(lod = 0) {
+    const F = _FLAT.farm;
+    const S = _FLAT.phase2.spineY;
+    const SB = _FLAT.phase2.spineYB;
+    if (lod === 'a' || lod === 'b') return _farmTieExpanded(lod);
+    const [aL] = _FARM_SPAN.a;
+    const riserA =
+        wire([[aL, F.busY + 42], [F.riserAX, F.busY + 42], [F.riserAX, S + 120], [F.tieX, S + 120], [F.tieX, S + 96]], 'pf-ac')
+        + wire([[F.tieX, S + 52], [F.tieX, S]], 'pf-ac')
+        + _breaker52(F.riserAX, F.busY - 47, true);
+    const riserB =
+        wire([[F.riserBX, F.busY - 6], [F.riserBX, F.linkBY], [F.tieX, F.linkBY], [F.tieX, SB + 96]], 'pf-ac')
+        + wire([[F.tieX, SB + 52], [F.tieX, SB]], 'pf-ac')
+        + _breaker52(F.riserBX, F.busY - 47, true);
+    return riserA + riserB + _stepUp('', S) + _stepUp('_b', SB);
+}
+
+// Expanded farm: both 13.8 kV sections drop to one collector that
+// rises to this path's step-up pair. ADR-021 does not define how the
+// sections tie to the 1+1 step-ups; the collector is drawn as such.
+function _farmTieExpanded(path) {
+    const F = _FLAT.farm;
+    const S = _FLAT.phase2.spineY;
+    const SB = _FLAT.phase2.spineYB;
+    const { busL, busR } = _FARM_GEOM;
+    const gap = 24;
+    const secW = (busR - busL - gap) / 2;
+    // Drops off-centre so they clear the centred section labels.
+    const c1 = busL + secW * 0.85;
+    const c2 = busL + secW + gap + secW * 0.15;
+    const cy = F.busY - 40;
+    const collector =
+        wire([[c1, F.busY - 6], [c1, cy], [c2, cy], [c2, F.busY - 6]], 'pf-ac')
+        + `<text class="pf-caption" x="440" y="${cy - 8}">`
+        + 'to step-up 1+1 (section ties not defined in ADR-021)</text>';
+    const riser = path === 'a'
+        ? wire([[c1, cy], [F.riserAX, cy], [F.riserAX, S + 120], [F.tieX, S + 120], [F.tieX, S + 96]], 'pf-ac')
+          + wire([[F.tieX, S + 52], [F.tieX, S]], 'pf-ac')
+          + _breaker52(F.riserAX, cy - 30, true) + _stepUp('', S)
+        : wire([[F.riserBX, cy], [F.riserBX, F.linkBY - 30], [F.tieX, F.linkBY - 30], [F.tieX, SB + 96]], 'pf-ac')
+          + wire([[F.tieX, SB + 52], [F.tieX, SB]], 'pf-ac')
+          + _breaker52(F.riserBX, cy - 24, true) + _stepUp('_b', SB);
+    return collector + riser;
+}
+
+// Shared budget caption block (LOD 0 only — under the farms).
 function _farmBudgetBlock() {
     const F = _FLAT.farm;
     const parts = budgetCaption().split(' · ');
@@ -684,78 +746,99 @@ function _farmBudgetBlock() {
         budgetLines.push(parts.slice(i, i + 3).join(' · '));
     }
     const budgetTxt = budgetLines.map((line, i) =>
-        `<text class="pf-caption pf-budget" x="560" y="${F.busY - 94 + i * 16}">${escapeHTML(line)}</text>`).join('');
-    return `<text class="pf-section-title" x="560" y="${F.busY - 112}">POWER BUDGET · 50 MW IT (DESIGN)</text>`
+        `<text class="pf-caption pf-budget" x="86" y="${F.budgetY + 18 + i * 16}">${escapeHTML(line)}</text>`).join('');
+    return `<text class="pf-section-title" x="86" y="${F.budgetY}">POWER BUDGET · 50 MW IT (DESIGN)</text>`
         + budgetTxt;
 }
 
-function _farmSizingTxt(sizing) {
-    return `${sizing.installed} × ${sizing.unitMw} MW`
-        + ` (${sizing.required} required + ${sizing.redundancy} = N+${sizing.redundancy})`
-        + ` · farm ${sizing.farmMw.toFixed(1)} MW`;
+// Live unit state of a path's farm (plant model, LIVE only). The plant
+// models each farm as one block: every unit shows the farm state.
+function _farmLiveState(path) {
+    if (_mode !== 'live' || !_plant || !_plant.building_d) return null;
+    const p = (_plant.building_d.paths || []).find((x) => x.path === path);
+    return p ? String(p.farm || 'STANDBY') : null;
 }
 
-// ── LOD 0: the honest lineup block ──────────────────────────────
-function _farmCollapsed(sizing, units) {
+// ── LOD 0: one honest lineup block per path ─────────────────────
+function _farmCollapsed(path) {
     const F = _FLAT.farm;
-    const { busL, busR } = _FARM_GEOM;
-    const n = sizing.installed;
+    const [busL, busR] = _FARM_SPAN[path];
+    const farm = farmOfPath(path);
+    const sfx = path === 'b' ? '_b' : '';
     const top = F.busY - 6;
     const h = 96;
-
-    // Cubicle tick marks along the top edge — the block reads as a
-    // switchgear lineup of n cubicles, not an anonymous box.
-    const pitch = (busR - busL) / n;
-    const ticks = Array.from({ length: n - 1 }, (_, i) =>
-        `<line class="pf-farm-sep" x1="${(busL + (i + 1) * pitch).toFixed(1)}" y1="${top}" `
-        + `x2="${(busL + (i + 1) * pitch).toFixed(1)}" y2="${top + 14}"/>`).join('');
-
-    const standby = units.filter((u) => u.state === 'STANDBY').length;
-    return `<g class="sld-node pf-node pf-farm-block" data-sld-node="gen_farm_d" `
-        + `data-farm-toggle="1" data-farm-lod="0" role="button" tabindex="0">`
+    const midX = (busL + busR) / 2;
+    // Cubicle tick marks per section, a wider gap between sections.
+    const secW = (busR - busL) / farm.sections.length;
+    const ticks = farm.sections.map((sec, si) => {
+        const x0 = busL + si * secW;
+        const pitch = secW / sec.units.length;
+        return Array.from({ length: sec.units.length - 1 }, (_, i) =>
+            `<line class="pf-farm-sep" x1="${(x0 + (i + 1) * pitch).toFixed(1)}" y1="${top}" `
+            + `x2="${(x0 + (i + 1) * pitch).toFixed(1)}" y2="${top + 10}"/>`).join('')
+            + (si > 0 ? `<line class="pf-farm-sep pf-farm-secsep" x1="${x0}" y1="${top}" x2="${x0}" y2="${top + h}"/>` : '');
+    }).join('');
+    const live = _farmLiveState(path);
+    const stateTxt = live
+        ? `FARM STATE: ${live.replace('_', ' ')} · ${farm.sets} sets (simulated plant)`
+        : `UNIT STATES: ${farm.sets} × STANDBY (design baseline)`;
+    return `<g class="sld-node pf-node pf-farm-block" data-sld-node="gen_farm_d${sfx}" `
+        + `data-farm-toggle="${path}" data-farm-lod="0" role="button" tabindex="0">`
         + `<rect class="pf-sym pid-symbol pf-farm-lineup" data-sev="ok" `
         + `x="${busL}" y="${top}" width="${busR - busL}" height="${h}" rx="3"/>`
         + ticks
-        + `<text class="pf-farm-title" x="${(busL + busR) / 2}" y="${top + 32}" text-anchor="middle">`
-        + `GENSET FARM · BUILDING D STANDBY (DESIGN) — ${escapeHTML(_farmSizingTxt(sizing))}</text>`
-        + `<text class="pf-farm-sub" x="${(busL + busR) / 2}" y="${top + 52}" text-anchor="middle">`
-        + `13.8 kV MV PARALLELING LINEUP · ANSI 25 sync · dead-bus black start · 52 per unit</text>`
-        + `<text class="pf-farm-summary" x="${(busL + busR) / 2}" y="${top + 72}" text-anchor="middle">`
-        + `UNIT STATES: ${standby} × STANDBY (design baseline — no live farm telemetry yet)</text>`
-        + `<text class="pf-farm-hint" x="${(busL + busR) / 2}" y="${top + 88}" text-anchor="middle">`
+        + `<text class="pf-farm-title" x="${midX}" y="${top + 28}" text-anchor="middle">`
+        + `GENERATOR FARM D-${path.toUpperCase()} · 13.8 kV (DESIGN)</text>`
+        + `<text class="pf-farm-sub" x="${midX}" y="${top + 46}" text-anchor="middle">`
+        + `${escapeHTML(farmSizingText(path))}</text>`
+        + `<text class="pf-farm-summary" x="${midX}" y="${top + 66}" text-anchor="middle">`
+        + `${escapeHTML(stateTxt)}</text>`
+        + `<text class="pf-farm-hint" x="${midX}" y="${top + 86}" text-anchor="middle">`
         + `[ click to expand the lineup ]</text>`
         + `</g>`;
 }
 
-// ── LOD 1: per-unit switchgear cubicles ─────────────────────────
-function _farmExpanded(sizing, units) {
+// ── LOD 1: per-unit switchgear cubicles of ONE path's farm ──────
+function _farmExpanded(path) {
     const F = _FLAT.farm;
     const { busL, busR } = _FARM_GEOM;
-    const n = sizing.installed;
-    const step = (busR - busL - 28) / (n - 1);
-    const cubW = Math.min(42, step - 4);
+    const farm = farmOfPath(path);
+    const sfx = path === 'b' ? '_b' : '';
+    const gap = 24;                                   // between sections
+    const secW = (busR - busL - gap) / farm.sections.length;
+    const live = _farmLiveState(path);
+    const n = farm.perSection;
+    const step = (secW - 20) / (n - 1);
+    const cubW = Math.min(34, step - 3);
 
-    const bus =
-        `<g class="sld-node pf-node" data-sld-node="mv_bus_d">`
-        + `<rect class="pf-sym pid-symbol pf-bus" data-sev="ok" x="${busL}" y="${F.busY - 6}" width="${busR - busL}" height="12" rx="2"/>`
-        + `<text class="pf-name" x="${(busL + busR) / 2}" y="${F.busY - 16}">MV PARALLELING BUS · 13.8 kV · ANSI 25 sync · dead-bus black start · 52 per unit</text>`
-        + `</g>`;
-
-    const cubicles = units.map((u, i) => {
-        const x = Number((busL + 14 + i * step).toFixed(1));
-        const cl = x - cubW / 2;
-        const ct = F.busY + 16;
-        return wire([[x, F.busY + 6], [x, ct]], 'pf-ac')
-            + `<g class="sld-node pf-node pf-farm-cubicle" data-sld-node="gen_farm_d" `
-            + `data-farm-unit="${escapeHTML(u.id)}" data-state="${escapeHTML(u.state)}">`
-            + `<rect class="pf-sym pid-symbol pf-cub" data-sev="ok" x="${cl}" y="${ct}" width="${cubW}" height="96" rx="2"/>`
-            + _breaker52(x, ct + 14, false)
-            + `<circle class="pf-sym pid-symbol" data-sev="ok" cx="${x}" cy="${ct + 44}" r="13"/>`
-            + `<text class="pf-glyph pf-glyph-sm" x="${x}" y="${ct + 48}">G</text>`
-            + `<text class="pf-farm-idx" x="${x}" y="${ct + 72}">${escapeHTML(u.id)}</text>`
-            + `<text class="pf-farm-rating" x="${x}" y="${ct + 84}">${u.ratedMw} MW</text>`
-            + `<rect class="pf-farm-strip pf-state-${u.state.toLowerCase()}" x="${cl}" y="${ct + 88}" width="${cubW}" height="5"/>`
+    const buses = farm.sections.map((sec, si) => {
+        const x0 = busL + si * (secW + gap);
+        return `<g class="sld-node pf-node" data-sld-node="mv_bus_d${sfx}">`
+            + `<rect class="pf-sym pid-symbol pf-bus" data-sev="ok" x="${x0}" y="${F.busY - 6}" width="${secW}" height="12" rx="2"/>`
+            + `<text class="pf-name" x="${x0 + secW / 2}" y="${F.busY - 16}">`
+            + `SECTION ${sec.section} · 13.8 kV · ${BLDG_D_DESIGN.farm.sectionBusA} A · ${farm.requiredPerSection}+1</text>`
             + `</g>`;
+    }).join('');
+
+    const cubicles = farm.sections.map((sec, si) => {
+        const x0 = busL + si * (secW + gap) + 10;
+        return sec.units.map((u, i) => {
+            const x = Number((x0 + i * step).toFixed(1));
+            const cl = x - cubW / 2;
+            const ct = F.busY + 16;
+            const state = live || 'STANDBY';
+            return wire([[x, F.busY + 6], [x, ct]], 'pf-ac')
+                + `<g class="sld-node pf-node pf-farm-cubicle" data-sld-node="gen_farm_d${sfx}" `
+                + `data-farm-unit="${escapeHTML(u.id)}" data-state="${escapeHTML(state)}">`
+                + `<rect class="pf-sym pid-symbol pf-cub" data-sev="ok" x="${cl}" y="${ct}" width="${cubW}" height="96" rx="2"/>`
+                + _breaker52(x, ct + 14, false)
+                + `<circle class="pf-sym pid-symbol" data-sev="ok" cx="${x}" cy="${ct + 44}" r="12"/>`
+                + `<text class="pf-glyph pf-glyph-sm" x="${x}" y="${ct + 48}">G</text>`
+                + `<text class="pf-farm-idx" x="${x}" y="${ct + 72}">${escapeHTML(u.id.split('-')[1])}</text>`
+                + `<text class="pf-farm-rating" x="${x}" y="${ct + 84}">${u.ratedMw}</text>`
+                + `<rect class="pf-farm-strip pf-state-${state.toLowerCase()}" x="${cl}" y="${ct + 88}" width="${cubW}" height="5"/>`
+                + `</g>`;
+        }).join('');
     }).join('');
 
     const back =
@@ -766,20 +849,21 @@ function _farmExpanded(sizing, units) {
 
     const captions =
         `<text class="pf-section-title" x="${busL}" y="${F.busY + 130}">`
-        + `GENSET FARM · BUILDING D STANDBY (DESIGN) — ${escapeHTML(_farmSizingTxt(sizing))}</text>`
+        + `GENERATOR FARM D-${path.toUpperCase()} (DESIGN) — ${escapeHTML(farmSizingText(path))}</text>`
         + `<text class="pf-caption" x="${(busL + busR) / 2}" y="${F.busY + 146}">`
-        + `NFPA 110 TYPE 10 sequence per unit: STANDBY → CRANKING → RUNNING → ON LOAD → COOLDOWN</text>`;
+        + (live ? `Simulated plant: the farm is modelled as one block, every unit shows its state (${escapeHTML(live)})`
+                : 'NFPA 110 TYPE 10 sequence per unit: STANDBY → CRANKING → RUNNING → ON LOAD → COOLDOWN')
+        + `</text>`;
 
-    return back + bus + cubicles + captions;
+    return back + buses + cubicles + captions;
 }
 
 function _flatGensetFarm() {
-    const sizing = gensetFarmSizing();
-    const units = farmUnits();
-    const body = (_farmLod === 1)
-        ? _farmExpanded(sizing, units)
-        : _farmCollapsed(sizing, units);
-    return `<g data-farm="1" data-farm-lod="${_farmLod}">${_farmTie()}${body}${_farmBudgetBlock()}</g>`;
+    const lod = _farmLod === 1 ? 'a' : _farmLod;
+    const body = (lod === 'a' || lod === 'b')
+        ? _farmExpanded(lod)
+        : _farmCollapsed('a') + _farmCollapsed('b') + _farmBudgetBlock();
+    return `<g data-farm="1" data-farm-lod="${lod || 0}">${_farmTies(lod)}${body}</g>`;
 }
 
 /**
@@ -788,18 +872,20 @@ function _flatGensetFarm() {
  * LOD 1. Severity repaints on the next Hermes frame / topology tick.
  */
 function _setFarmLod(lod) {
-    _farmLod = (lod === 1) ? 1 : 0;
+    // 0 = both farms collapsed; 'a' / 'b' (or 1 = 'a') = that farm per unit.
+    _farmLod = lod === 1 ? 'a' : ((lod === 'a' || lod === 'b') ? lod : 0);
     // Headless markup consumers (scripts/preview_diagrams.mjs) flip
     // the LOD state without a DOM — the builders stay pure.
     if (typeof document === 'undefined') return;
     const svg = document.querySelector('#view-power .pid-svg');
     if (!svg) return;
     svg.innerHTML = _buildFlatMarkup();
+    _reapplyP2Live();
     if (_vp) {
-        if (_farmLod === 1) { _vpReturn = _vp.preset || _vpReturn; _vp.set('farm'); }
+        if (_farmLod) { _vpReturn = _vp.preset || _vpReturn; _vp.set('farm'); }
         else _vp.set(_vpReturn === 'farm' ? DEFAULT_PRESET : _vpReturn);
     } else {
-        svg.setAttribute('viewBox', _farmLod === 1 ? _FARM_FOCUS_VIEWBOX : _FLAT.viewBox);
+        svg.setAttribute('viewBox', _farmLod ? _FARM_FOCUS_VIEWBOX : _FLAT.viewBox);
     }
     if (_initialized) _refresh();
 }
@@ -853,6 +939,7 @@ function _renderFlatSld() {
     svg.classList.add('pf-svg');
     svg.setAttribute('data-scheme', BREAKER_SCHEME.id);
     svg.innerHTML = _buildFlatMarkup();
+    _reapplyP2Live();
     // Paint the current DAG state at once (unit captions, breakers,
     // flow) instead of waiting for the next grid change.
     const g0 = getState('grid');
@@ -901,8 +988,9 @@ async function _submitBreakerCommand(nodeId, cmd, actorRole) {
 function _onFlatClick(e) {
     // Farm level-of-detail gestures take precedence in every mode —
     // they change what is drawn, never what is energized.
-    if (e.target.closest && e.target.closest('[data-farm-toggle]')) {
-        _setFarmLod(1);
+    const farmToggle = e.target.closest && e.target.closest('[data-farm-toggle]');
+    if (farmToggle) {
+        _setFarmLod(farmToggle.dataset.farmToggle || 'a');
         return;
     }
     if (e.target.closest && e.target.closest('[data-farm-back]')) {
@@ -1094,7 +1182,9 @@ function _applyRelays(grid) {
     }
 }
 
-const _FARM_CHAIN = new Set(['mv_bus_d', 'stepup_d']);
+// Lot 14: per-path farm chain -> its farm node.
+const _FARM_CHAIN = new Map([['mv_bus_d', 'gen_farm_d'], ['stepup_d', 'gen_farm_d'],
+    ['mv_bus_d_b', 'gen_farm_d_b'], ['stepup_d_b', 'gen_farm_d_b']]);
 
 function _applyGrid(grid) {
     if (!grid) return;
@@ -1107,7 +1197,7 @@ function _applyGrid(grid) {
             // crank in progress or running on load is worth a colour.
             sev = n.state === 'cranking' ? 'warning' : (n.alive ? 'warning' : 'ok');
         } else if (_FARM_CHAIN.has(node.dataset.sldNode) && !n.tripped && !n.alive
-                   && !(grid.gen_farm_d && grid.gen_farm_d.running)) {
+                   && !(grid[_FARM_CHAIN.get(node.dataset.sldNode)] || {}).running) {
             // The farm's 13.8 kV bus and step-up are dead by design while
             // the farm stands by (Building D, lot 12).
             sev = 'ok';
@@ -1251,10 +1341,23 @@ async function _pollAlarms(force = false) {
         _renderAlarms();
         // Lot 12: Building D breaker states and who carries the hall.
         const bd = _plant && _plant.building_d;
+        // Lot 14: the farm lineups print their live state; redraw when
+        // a farm changes state (rare: start, transfer, cooldown).
+        const farmKey = bd ? (bd.paths || []).map((x) => x.farm).join('|') : '';
+        if (farmKey !== _farmStatesDrawn) {
+            _farmStatesDrawn = farmKey;
+            _renderFlatSld();
+        }
         if (bd) {
-            for (const [k, v] of Object.entries(metricsFromPlant(bd))) _setMetric(k, v);
+            for (const [k, v] of Object.entries(metricsFromPlant(bd))) {
+                _p2Live[k] = v;
+                _setMetric(k, v);
+            }
             const cap = hallCaption(bd);
-            if (cap) _setMetric('hall_d-live', `LIVE · ${cap}`);
+            if (cap) {
+                _p2Live['hall_d-live'] = `LIVE · ${cap}`;
+                _setMetric('hall_d-live', _p2Live['hall_d-live']);
+            }
         }
     }
     _renderFaceplate();
@@ -2516,6 +2619,7 @@ export const __power_test__ = {
     buildFlatMarkup: _buildFlatMarkup,
     buildPhase2Markup: _flatPhase2,
     applyGrid: _applyGrid,
+    setP2Live: (m) => { _p2Live = { ...m }; },
     flatViewBox: _FLAT.viewBox,
     renderFlatSld: _renderFlatSld,
     openBreakerModal: _openBreakerModal,
@@ -2570,6 +2674,8 @@ export const __power_test__ = {
         _initialized = false;
         _mode = 'live';
         _farmLod = 0;
+        _p2Live = {};
+        _farmStatesDrawn = '';
         _vp = null;
         _vpReturn = DEFAULT_PRESET;
         _inspOpen = true;

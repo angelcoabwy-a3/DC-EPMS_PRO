@@ -214,8 +214,8 @@ describe('T2.1 — views/power.js buildFlatMarkup() orthogonal SLD', () => {
         renderFlatSld();
         const svg = document.querySelector('#view-power .pid-svg');
         expect(svg.innerHTML).toContain('data-sld-node="ups_a"');
-        // 50 MW track: canvas hosts Phase 2 + the genset farm row.
-        expect(svg.getAttribute('viewBox')).toBe('0 0 1200 1590');
+        // 50 MW track: canvas hosts Phase 2 + one farm per path (lot 14).
+        expect(svg.getAttribute('viewBox')).toBe('0 0 1200 1670');
     });
 
     it('tags RPP nodes as operable breakers; the MV transfer controller is not (Power Controls owns it)', () => {
@@ -304,35 +304,28 @@ describe('B1 — views/power.js Phase 2 Building D branch', () => {
         expect(p2).toContain('every rack fed A + B (design)');
     });
 
-    it('50MW: expanded LOD draws EVERY farm unit as a switchgear cubicle', async () => {
-        const { gensetFarmSizing } = await import('/assets/js/core/power_budget.js');
+    it('lot 14: expanded LOD draws EVERY unit of that path farm (ADR-021 rev 3)', async () => {
+        const { farmOfPath } = await import('/assets/js/core/bldg_d_design.js');
         const { setFarmLod, reset } = __power_test__;
-        const sizing = gensetFarmSizing();
         try {
-            setFarmLod(1);
-            const p2 = buildPhase2Markup();
-            expect(p2).toContain('data-farm="1"');
-            // The drawing cannot lie about capacity: one CUBICLE per
-            // INSTALLED unit, count straight from the budget model.
-            expect([...p2.matchAll(/data-farm-unit="/g)])
-                .toHaveLength(sizing.installed);
-            expect([...p2.matchAll(/class="pf-farm-idx"/g)])
-                .toHaveLength(sizing.installed);
-            expect(p2).toContain('G01');
-            expect(p2).toContain('G' + String(sizing.installed));
-            expect(p2).toContain('MV PARALLELING BUS · 13.8 kV · ANSI 25 sync');
-            // The labeled ANSI 52 glyph sits on the bus tie.
-            expect([...p2.matchAll(/>52</g)].length).toBeGreaterThanOrEqual(1);
-            // Voltage discipline: 13.8 kV steps UP before joining 35 kV.
-            expect(p2).toContain('data-sld-node="stepup_d"');
-            expect(p2).toContain('STEP-UP 13.8→35 kV');
-            // Sizing printed from power_budget (single source).
-            expect(p2).toMatch(/\d+ × 3\.2 MW \(\d+ required \+ 2 = N\+2\)/);
-            // NFPA 110 per-unit sequence is stated, and each cubicle
-            // carries its design-baseline state.
-            expect(p2).toContain('NFPA 110 TYPE 10 sequence per unit');
-            expect([...p2.matchAll(/data-state="STANDBY"/g)])
-                .toHaveLength(sizing.installed);
+            for (const path of ['a', 'b']) {
+                const farm = farmOfPath(path);
+                setFarmLod(path);
+                const p2 = buildPhase2Markup();
+                expect(p2).toContain('data-farm="1"');
+                // One CUBICLE per INSTALLED set: 2 sections x 13 = 26.
+                expect(farm.sets).toBe(26);
+                expect([...p2.matchAll(/data-farm-unit="/g)]).toHaveLength(farm.sets);
+                const P = path.toUpperCase();
+                expect(p2).toContain(`data-farm-unit="${P}1-G01"`);
+                expect(p2).toContain(`data-farm-unit="${P}2-G13"`);
+                expect(p2).toContain('SECTION 1 · 13.8 kV · 2000 A · 12+1');
+                expect(p2).toContain('SECTION 2 · 13.8 kV · 2000 A · 12+1');
+                expect(p2).toContain(`data-sld-node="gen_farm_d${path === 'b' ? '_b' : ''}"`);
+                expect(p2).toContain('2 sections × (12+1) × 3.2 MW = 26 sets · 83.2 MW');
+                expect(p2).toContain('NFPA 110 TYPE 10 sequence per unit');
+                expect([...p2.matchAll(/data-state="STANDBY"/g)]).toHaveLength(farm.sets);
+            }
         } finally {
             reset();
         }
@@ -366,20 +359,27 @@ describe('SLD-R2 — genset farm level-of-detail', () => {
     it('defaults to LOD 0: one lineup block, zero per-unit cubicles', () => {
         const p2 = buildPhase2Markup();
         expect(p2).toContain('data-farm-lod="0"');
-        expect(p2).toContain('data-farm-toggle="1"');
+        // Lot 14: one lineup per path, each sized by ADR-021 rev 3.
+        expect(p2).toContain('data-farm-toggle="a"');
+        expect(p2).toContain('data-farm-toggle="b"');
         expect(p2).not.toContain('data-farm-unit=');
-        // The block is honest about count, rating, redundancy + the
-        // fact that per-unit states are design-only today.
-        expect(p2).toMatch(/\d+ × 3\.2 MW \(\d+ required \+ 2 = N\+2\)/);
-        expect(p2).toContain('design baseline — no live farm telemetry yet');
+        expect(p2).toContain('GENERATOR FARM D-A · 13.8 kV (DESIGN)');
+        expect(p2).toContain('GENERATOR FARM D-B · 13.8 kV (DESIGN)');
+        expect([...p2.matchAll(/2 sections × \(12\+1\) × 3\.2 MW = 26 sets · 83\.2 MW/g)]).toHaveLength(2);
+        expect(p2).toContain('UNIT STATES: 26 × STANDBY (design baseline)');
         expect(p2).toContain('[ click to expand the lineup ]');
+        // The old single farm and its budget heuristic are gone.
+        expect(p2).not.toContain('N+2');
     });
 
-    it('LOD 0 keeps the tie chain: bus 52 -> step-up -> 35 kV AC side', () => {
+    it('LOD 0 keeps one tie chain per path: 52 -> step-up 1+1 -> 35 kV AC side', () => {
         const p2 = buildPhase2Markup();
         expect(p2).toContain('data-sld-node="stepup_d"');
-        expect(p2).toContain('STEP-UP 13.8→35 kV');
-        expect([...p2.matchAll(/>52</g)].length).toBeGreaterThanOrEqual(1);
+        expect(p2).toContain('data-sld-node="stepup_d_b"');
+        expect([...p2.matchAll(/STEP-UP 13\.8→35 kV/g)]).toHaveLength(2);
+        expect([...p2.matchAll(/2 × 80 MVA · 1\+1/g)]).toHaveLength(2);
+        expect([...p2.matchAll(/>52</g)].length).toBeGreaterThanOrEqual(2);
+        expect(p2).not.toContain('pf-tap');         // no shared step-up any more
     });
 
     it('a click on the lineup block expands to LOD 1 and focuses the viewBox', () => {
@@ -388,11 +388,16 @@ describe('SLD-R2 — genset farm level-of-detail', () => {
         const block = document.querySelector('[data-farm-toggle]');
         expect(block).not.toBeNull();
         onFlatClick({ target: block });
-        expect(getFarmLod()).toBe(1);
+        expect(getFarmLod()).toBe('a');
         const svg = document.querySelector('#view-power .pid-svg');
         expect(svg.getAttribute('viewBox')).toBe(farmFocusViewBox);
-        expect(svg.innerHTML).toContain('data-farm-unit="G01"');
-        expect(svg.querySelectorAll('[data-farm-unit]').length).toBeGreaterThan(20);
+        expect(svg.innerHTML).toContain('data-farm-unit="A1-G01"');
+        expect(svg.querySelectorAll('[data-farm-unit]').length).toBe(26);
+        // The path B block opens path B's farm.
+        onFlatClick({ target: document.querySelector('[data-farm-back]') });
+        onFlatClick({ target: document.querySelector('[data-farm-toggle="b"]') });
+        expect(getFarmLod()).toBe('b');
+        expect(svg.innerHTML).toContain('data-farm-unit="B2-G13"');
     });
 
     it('the back affordance returns to LOD 0 and restores the full canvas', () => {
@@ -404,8 +409,8 @@ describe('SLD-R2 — genset farm level-of-detail', () => {
         onFlatClick({ target: back });
         expect(getFarmLod()).toBe(0);
         const svg = document.querySelector('#view-power .pid-svg');
-        expect(svg.getAttribute('viewBox')).toBe('0 0 1200 1590');
-        expect(svg.innerHTML).toContain('data-farm-toggle="1"');
+        expect(svg.getAttribute('viewBox')).toBe('0 0 1200 1670');
+        expect(svg.innerHTML).toContain('data-farm-toggle="a"');
     });
 
     it('LOD 1 wires stay strictly orthogonal (kit discipline holds)', () => {
@@ -424,7 +429,7 @@ describe('SLD-R2 — genset farm level-of-detail', () => {
     });
 
     it('S-VOCAB-01 holds at both LODs (farm is AC plant, no VDC adjacency)', () => {
-        for (const lod of [0, 1]) {
+        for (const lod of [0, 'a', 'b']) {
             setFarmLod(lod);
             const p2 = buildPhase2Markup();
             expect(p2).not.toMatch(/VDC[^<]{0,60}(trif|three-phase|3-phase)/i);

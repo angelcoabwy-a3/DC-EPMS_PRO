@@ -53,7 +53,7 @@ export function steadyStatePower(tripped = new Set()) {
             // Runs iff its merge point will need it (resolved at the
             // ATS / MV rectifier below); provisionally available.
             // Availability != running. The Phase 2 farm follows the
-            // same rule — N+2 standby capacity counts as survival,
+            // same rule — standby capacity (lot 14: one farm per path) counts as survival,
             // DEGRADED (burning diesel, one failure from darkness).
             alive = true; energizedBy = 'genset';
         } else if (t.type === 'batt') {

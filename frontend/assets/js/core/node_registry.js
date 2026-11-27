@@ -92,9 +92,15 @@ const ENTRIES = [
     // step-up to 35 kV before the rectifier's AC side. Grounded on the
     // backend graph since MVP S2 (site_model.yml Path D standby
     // generation: gen_farm_d -> mv_bus_d -> stepup_xfmr_d -> rectifier).
-    { id: 'gen_farm_d', label: 'GENSET FARM · 13.8 kV', type: 'genset', phase: 2, chain: 'power', topo: null, graph: ['gen_farm_d'], channels: ['gen_farm_d', 'farm_'] },
-    { id: 'mv_bus_d',  label: 'MV PARALLELING BUS · 13.8 kV', type: 'parbus', phase: 2, chain: 'power', topo: null, graph: ['mv_bus_d'], channels: ['mv_bus_d'] },
-    { id: 'stepup_d',  label: 'STEP-UP XFMR 13.8→35 kV', type: 'xfmr', phase: 2, chain: 'power', topo: null, graph: ['stepup_xfmr_d'], channels: ['stepup_xfmr_d'] },
+    // Lot 14: one farm per path. The site model holds one farm
+    // component (gen_farm_d, path A); path B's chain has no graph
+    // component and no telemetry yet.
+    { id: 'gen_farm_d', label: 'GENERATOR FARM D-A · 13.8 kV', type: 'genset', phase: 2, chain: 'power', topo: null, graph: ['gen_farm_d'], channels: ['gen_farm_d', 'farm_'] },
+    { id: 'mv_bus_d',  label: '13.8 kV BUS SECTIONS D-A', type: 'parbus', phase: 2, chain: 'power', topo: null, graph: ['mv_bus_d'], channels: ['mv_bus_d', '!mv_bus_d_b'] },
+    { id: 'stepup_d',  label: 'STEP-UP 13.8→35 kV D-A', type: 'xfmr', phase: 2, chain: 'power', topo: null, graph: ['stepup_xfmr_d'], channels: ['stepup_xfmr_d', '!stepup_xfmr_d_b'] },
+    { id: 'gen_farm_d_b', label: 'GENERATOR FARM D-B · 13.8 kV', type: 'genset', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
+    { id: 'mv_bus_d_b', label: '13.8 kV BUS SECTIONS D-B', type: 'parbus', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
+    { id: 'stepup_d_b', label: 'STEP-UP 13.8→35 kV D-B', type: 'xfmr', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
     { id: 'hall_d',   label: 'GB300 NVL144 · 250 RACKS @ 200 kW', type: 'hall', phase: 2, chain: 'it', topo: null, graph: [], channels: ['hall_d'] },
 
     // ── Cooling chain (Phase 1) ──────────────────────────────────

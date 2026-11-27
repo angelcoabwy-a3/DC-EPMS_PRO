@@ -149,10 +149,11 @@ describe('faceplate: Building D', () => {
         expect(bldgDPath('mvtc_a')).toBeNull();
     });
 
-    it('devices behind a node, farm block opens both farms', () => {
+    it('devices behind a node, each farm block opens its own farm (lot 14)', () => {
         const p = plantWith();
         expect(devicesFor('sscb_d_b', p).map((d) => d.id)).toEqual(['sscb_d_b']);
-        expect(devicesFor('gen_farm_d', p).map((d) => d.id)).toEqual(['farm_d', 'farm_d_b']);
+        expect(devicesFor('gen_farm_d', p).map((d) => d.id)).toEqual(['farm_d']);
+        expect(devicesFor('gen_farm_d_b', p).map((d) => d.id)).toEqual(['farm_d_b']);
     });
 
     it('renders readings, AUTO hint, blocked reason and bench injections', () => {
@@ -189,6 +190,9 @@ describe('Power Controls: Building D tabs', () => {
         expect(html).toContain('DEAD');
         expect(html).toContain('50.0 MW on 2 path(s)');
         expect(dcv.renderDSummary(plantWith(), 'a')).toBe('');
+        const sec = dcv.renderDSummary(plantWith({ rect_n1_ok: false, rect_sections: [
+            { section: 1, in_service: 6, of: 7, n1_ok: false }, { section: 2, in_service: 7, of: 7, n1_ok: true }] }), 'da');
+        expect(sec).toContain('S1 6/7 · S2 7/7 (N)');
     });
 });
 

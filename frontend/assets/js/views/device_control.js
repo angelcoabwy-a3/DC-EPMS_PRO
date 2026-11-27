@@ -135,7 +135,10 @@ function renderDSummary(payload, path) {
         + tile('800 VDC bus', s.bus_energized ? `${Number(s.bus_v).toFixed(0)} V` : 'DEAD', s.bus_energized ? 'ok' : 'crit')
         + tile('Path load', `${(Number(s.carrying_kw) / 1000).toFixed(1)} MW`, 'info')
         + tile('BESS', `${s.bess_breaker} · SOC ${Number(s.soc_pct).toFixed(1)} %`, s.bess_breaker === 'CLOSED' ? 'ok' : 'warn')
-        + tile('Rectifiers', `${s.rect_units_in} of ${s.rect_units}${s.rect_n1_ok ? ' (N+1)' : ' (N)'}`, s.rect_n1_ok ? 'ok' : 'warn')
+        + tile('Rectifiers', Array.isArray(s.rect_sections) && s.rect_sections.length
+            ? s.rect_sections.map((x) => `S${x.section} ${x.in_service}/${x.of}`).join(' · ')
+              + (s.rect_n1_ok ? ' (N+1)' : ' (N)')
+            : `${s.rect_units_in} of ${s.rect_units}${s.rect_n1_ok ? ' (N+1)' : ' (N)'}`, s.rect_n1_ok ? 'ok' : 'warn')
         + tile('Hall', hall, bd.load_lost ? 'crit' : 'info')
         + '</section>'
         + `<div class="dvc-notice" role="note">${escapeHTML(bd.notice || '')}</div>`;

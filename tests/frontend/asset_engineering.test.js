@@ -252,7 +252,7 @@ describe('B5 — ATS + battery sections', () => {
         expect(engineeringSection('gen_farm_d', null, null)).toContain('ANSI 25');
         expect(engineeringSection('mv_bus_d', null, null)).toContain('13.8 kV');
         expect(engineeringSection('stepup_d', null, null))
-            .toContain('never tie 13.8 kV onto a 35 kV bus');
+            .toContain('2 × 80 MVA, 1+1');
     });
 });
 

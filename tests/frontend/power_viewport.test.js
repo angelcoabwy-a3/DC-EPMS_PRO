@@ -43,7 +43,7 @@ describe('Power SLD viewport (UI-1)', () => {
         document.querySelector('[data-vp="a"]').click();
         P.onFlatClick({ target: document.querySelector('[data-farm-toggle]') });
         expect(P.getViewport().preset).toBe('farm');
-        expect(svg.innerHTML).toContain('data-farm-unit="G01"');
+        expect(svg.innerHTML).toContain('data-farm-unit="A1-G01"');
         P.onFlatClick({ target: document.querySelector('[data-farm-back]') });
         expect(P.getViewport().preset).toBe('a');
     });

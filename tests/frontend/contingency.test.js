@@ -88,7 +88,13 @@ describe('S2 — steadyStatePower() over Building D', () => {
         expect(s.get('mv_rect_d').alive).toBe(false);
         expect(s.get('mv_rect_d_b').alive).toBe(true);
         expect(s.get('hall_d').alive).toBe(true);
-        const all = steadyStatePower(new Set(['util_d', 'util_d_b', 'gen_farm_d']));
+        // Lot 14: path B has its own farm, so both utilities and farm A
+        // lost still leave the hall on farm B; all four sources lost is fatal.
+        const three = steadyStatePower(new Set(['util_d', 'util_d_b', 'gen_farm_d']));
+        expect(three.get('mv_rect_d_b').alive).toBe(true);
+        expect(three.get('mv_rect_d_b').degraded).toBe(true);
+        expect(three.get('hall_d').alive).toBe(true);
+        const all = steadyStatePower(new Set(['util_d', 'util_d_b', 'gen_farm_d', 'gen_farm_d_b']));
         expect(all.get('hall_d').alive).toBe(false);
     });
 });

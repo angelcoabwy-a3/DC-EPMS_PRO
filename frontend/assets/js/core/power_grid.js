@@ -105,21 +105,26 @@ export const TOPOLOGY = {
     // black start is modeled INSTANT in the sandbox (the real farm
     // takes ~10 s; design-sim honesty note in the UI).
     // 2N (ADR-021, DC-EPMS-076): path D-A and path D-B each carry the
-    // whole hall; the RPPs take a feed from both DC buses. The standby
-    // farm still feeds both rectifier groups through one step-up here
-    // (the design has one farm per path: still open under DC-EPMS-076).
+    // whole hall; the RPPs take a feed from both DC buses. Lot 14: one
+    // standby farm per path (ADR-021 rev 3: 2 x (12+1) x 3.2 MW at
+    // 13.8 kV, step-up 2 x 80 MVA 1+1), each started by its own path's
+    // utility loss. Section buses and the 1+1 pair are drawn as one node.
     util_d:     { type: 'util',   path: 'D', sources: [],                        targets: ['mv_rect_d'] },
     util_d_b:   { type: 'util',   path: 'D', sources: [],                        targets: ['mv_rect_d_b'] },
     gen_farm_d: { type: 'farm',   path: 'D', sources: [],                        targets: ['mv_bus_d'],
-                  utils: ['util_d', 'util_d_b'] },
+                  utils: ['util_d'] },
     mv_bus_d:   { type: 'mvbus',  path: 'D', sources: ['gen_farm_d'],            targets: ['stepup_d'] },
-    stepup_d:   { type: 'xfmr',   path: 'D', sources: ['mv_bus_d'],              targets: ['mv_rect_d', 'mv_rect_d_b'] },
+    stepup_d:   { type: 'xfmr',   path: 'D', sources: ['mv_bus_d'],              targets: ['mv_rect_d'] },
+    gen_farm_d_b: { type: 'farm', path: 'D', sources: [],                        targets: ['mv_bus_d_b'],
+                    utils: ['util_d_b'] },
+    mv_bus_d_b: { type: 'mvbus',  path: 'D', sources: ['gen_farm_d_b'],          targets: ['stepup_d_b'] },
+    stepup_d_b: { type: 'xfmr',   path: 'D', sources: ['mv_bus_d_b'],            targets: ['mv_rect_d_b'] },
     mv_rect_d:  { type: 'mvrect', path: 'D', sources: ['util_d', 'stepup_d'],    targets: ['sscb_d'],
                   primary: 'util_d', secondary: 'stepup_d' },
     sscb_d:     { type: 'sscb',   path: 'D', sources: ['mv_rect_d'],             targets: ['dc_bus_d'] },
     dc_bus_d:   { type: 'dcbus',  path: 'D', sources: ['sscb_d'],                targets: ['bess_d', 'rpp_d1', 'rpp_d2'] },
-    mv_rect_d_b: { type: 'mvrect', path: 'D', sources: ['util_d_b', 'stepup_d'], targets: ['sscb_d_b'],
-                   primary: 'util_d_b', secondary: 'stepup_d' },
+    mv_rect_d_b: { type: 'mvrect', path: 'D', sources: ['util_d_b', 'stepup_d_b'], targets: ['sscb_d_b'],
+                   primary: 'util_d_b', secondary: 'stepup_d_b' },
     sscb_d_b:   { type: 'sscb',   path: 'D', sources: ['mv_rect_d_b'],           targets: ['dc_bus_d_b'] },
     dc_bus_d_b: { type: 'dcbus',  path: 'D', sources: ['sscb_d_b'],              targets: ['bess_d_b', 'rpp_d1', 'rpp_d2'] },
     bess_d_b:   { type: 'bess',   path: 'D', sources: ['dc_bus_d_b'],            targets: [] },
@@ -155,6 +160,7 @@ const TOPO_ORDER = [
     // Phase 2 Building D — util first so the farm's auto-standby
     // decision (runs iff the utility feed is dead) sees fresh state.
     'util_d', 'util_d_b', 'gen_farm_d', 'mv_bus_d', 'stepup_d',
+    'gen_farm_d_b', 'mv_bus_d_b', 'stepup_d_b',
     'mv_rect_d', 'sscb_d', 'dc_bus_d', 'bess_d',
     'mv_rect_d_b', 'sscb_d_b', 'dc_bus_d_b', 'bess_d_b',
     'rpp_d1', 'rpp_d2', 'hall_d',

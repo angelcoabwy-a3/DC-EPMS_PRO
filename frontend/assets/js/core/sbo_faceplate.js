@@ -16,16 +16,18 @@ import { synchroscopeHtml } from './synchroscope.js';
 
 // Lot 12 (ADR-023): Building D nodes of the SLD that open a faceplate.
 // The SLD node id is the device id (mv_rect_d, sscb_d_b, ...); the farm
-// block (gen_farm_d) opens both per-path farms (one block is drawn).
-const _D_NODE = /^(mv_rect_d|sscb_d|bess_d)(_b)?$/;
+// farm blocks (gen_farm_d / gen_farm_d_b, lot 14: one per path) open
+// that path's farm device (farm_d / farm_d_b).
+const _D_NODE = /^(mv_rect_d|sscb_d|bess_d|gen_farm_d)(_b)?$/;
 const _D_TITLES = {
-    mv_rect_d: 'Rectifier group', sscb_d: 'Bus main SSCB', bess_d: 'BESS', gen_farm_d: 'Generator farms',
+    mv_rect_d: 'Rectifier group', sscb_d: 'Bus main SSCB', bess_d: 'BESS', gen_farm_d: 'Generator farm',
 };
+const _D_DEVICE = (target) => String(target).replace(/^gen_farm_d/, 'farm_d');
 
 /** True when an SLD node id opens a select-before-operate faceplate. */
 export function isFaceplateTarget(id) {
     const s = String(id || '');
-    return /^(mvtc|genset|ups)_[ab]$/.test(s) || _D_NODE.test(s) || s === 'gen_farm_d';
+    return /^(mvtc|genset|ups)_[ab]$/.test(s) || _D_NODE.test(s);
 }
 
 /** Building D path of a faceplate target ('a' | 'b'), null for others. */
@@ -38,7 +40,6 @@ function _title(target) {
     const s = String(target || '');
     const m = _D_NODE.exec(s);
     if (m) return `${_D_TITLES[m[1]]} D-${m[2] ? 'B' : 'A'}`;
-    if (s === 'gen_farm_d') return _D_TITLES.gen_farm_d;
     const [kind, path] = s.split('_');
     return `${TITLES[kind] || 'Devices'} ${String(path || '').toUpperCase()}`;
 }
@@ -55,7 +56,7 @@ const _D_SIMS = {
 
 function _simsHtml(target) {
     const m = _D_NODE.exec(String(target || ''));
-    if (!m) return '';
+    if (!m || !_D_SIMS[m[1]]) return '';
     const sims = _D_SIMS[m[1]](m[2] ? 'b' : 'a');
     return '<div class="fp-sims"><span class="fp-sims-label">SIMULATE (bench, ledger)</span>'
         + sims.map((x) => `<button type="button" class="fp-btn fp-sim" data-fp-inject="${escapeHTML(x.injection)}"`
@@ -68,8 +69,7 @@ function _simsHtml(target) {
 /** Devices behind an SLD element: breaker group, node id or path bank. */
 export function devicesFor(target, plant) {
     const devs = (plant && plant.devices) || [];
-    if (_D_NODE.test(String(target || ''))) return devs.filter((d) => d.id === target);
-    if (target === 'gen_farm_d') return devs.filter((d) => d.kind === 'farm');
+    if (_D_NODE.test(String(target || ''))) return devs.filter((d) => d.id === _D_DEVICE(target));
     const m = /^(mvtc|genset|ups)_([ab])$/.exec(String(target || ''));
     if (!m) return [];
     const [, kind, path] = m;

@@ -24,8 +24,9 @@
  *       mv_rect_d* input (tripped when no input, prefer the farm when
  *       transferred), sscb_d* / bess_d* open or tripped, dc_bus_d*
  *       energised as the plant says (a bus can ride on its BESS),
- *       gen_farm_d running when either per-path farm is on its bus
- *       (one farm block is drawn), hall_d dark when the load was lost.
+ *       gen_farm_d / gen_farm_d_b running when that path's farm is on
+ *       its bus (lot 14: one farm per path), hall_d dark when the load
+ *       was lost.
  * Pure module: no DOM,
  * no fetch, never mutates its inputs, never writes to the plant.
  * ════════════════════════════════════════════════════════════════ */
@@ -137,12 +138,11 @@ function _mirrorBuildingD(g, bd) {
         const bess = g['bess_d' + s];
         if (bess) bess.tripped = p.bess_breaker !== 'CLOSED';
     }
-    const farm = g.gen_farm_d;
-    if (farm) {
-        const states = bd.paths.map((p) => p.farm);
-        farm.plant_running = states.some((x) => FARM_LIVE.has(x));
-        farm.plant_state = farm.plant_running ? 'running'
-            : (states.includes('CRANKING') ? 'cranking' : (states.includes('COOLDOWN') ? 'cooldown' : 'standby'));
+    for (const p of bd.paths) {
+        const farm = g['gen_farm_d' + (p.path === 'b' ? '_b' : '')];
+        if (!farm) continue;
+        farm.plant_running = FARM_LIVE.has(p.farm);
+        farm.plant_state = String(p.farm || 'STANDBY').toLowerCase();
     }
     if (g.hall_d) g.hall_d.tripped = !!bd.load_lost;
 }
