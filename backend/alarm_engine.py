@@ -759,7 +759,7 @@ def conditions_from_building_d(bd: dict[str, Any] | None) -> list[Condition]:
                 f"BLDG_{P}_RECT_N1_LOST",
                 p.get("rect_n1_ok") is False,
                 LOW,
-                f"{lbl} rectifier group at N (N+1 used)",
+                f"{lbl} a rectifier section is at N (its +1 is out)",
                 src,
             ),
         ]

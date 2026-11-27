@@ -106,12 +106,20 @@ COMMANDS: dict[str, dict[str, tuple[str, str]]] = {
             "Open transition back to the utility. The farm keeps running "
             "unloaded until stopped.",
         ),
-        "UNIT_OUT": (
-            "Take one rectifier out",
-            "Remove one rectifier module from service (maintenance). Refused below the "
-            "design minimum of the path.",
+        # Lot 15: the rectifier group is 2 sections of 7 modules, N+1 per
+        # section (ADR-021): one module out per section at most.
+        "UNIT_OUT_S1": (
+            "Take one module out (section 1)",
+            "Remove one rectifier module of section 1 from service (maintenance). Refused "
+            "below the section's design minimum.",
         ),
-        "UNIT_IN": ("Return one rectifier", "Return one rectifier module to service."),
+        "UNIT_IN_S1": ("Return one module (section 1)", "Return one module of section 1."),
+        "UNIT_OUT_S2": (
+            "Take one module out (section 2)",
+            "Remove one rectifier module of section 2 from service (maintenance). Refused "
+            "below the section's design minimum.",
+        ),
+        "UNIT_IN_S2": ("Return one module (section 2)", "Return one module of section 2."),
     },
     KIND_SSCB: {
         "OPEN": ("Open SSCB", "Open the bus main SSCB. The bus stays on its BESS while it can."),
@@ -150,22 +158,39 @@ class Params:
     are marked."""
 
     it_kw: float = 50000.0  # DESIGN basis: 250 x 200 kW
-    rect_units: int = 14  # per path (2 sections x 7)
-    rect_min_units: int = 12  # 6 per section x 2 (N without the +1)
+    rect_sections: int = 2  # per path (lot 15)
+    rect_per_section: int = 7
+    rect_min_per_section: int = 6  # N; the 7th is the +1
     rect_unit_kw: float = 5000.0
     farm_accept_kw_s: float = 2000.0  # MODEL: farm load acceptance per path
     utility_ramp_kw_s: float = 100000.0  # MODEL: utility follows within one tick
     bess_kwh: float = 15000.0  # per path, installed
     bess_conv_kw: float = 27500.0  # per path: 11 converters x 2.5 MW
     bess_recharge_kw: float = 4167.0  # per path, through the rectifiers
-    farm_sets: int = 26
+    farm_sections: int = 2  # 13.8 kV bus sections per path (ADR-021 rev 3)
+    farm_per_section: int = 13
+    farm_required_per_section: int = 12  # N+1 per section
     farm_set_kw: float = 3200.0
+    stepup_units: int = 2  # 13.8 / 35 kV, 1+1 per path
+    stepup_mva: float = 80.0
     farm_start_s: float = 10.0  # MODEL (NFPA 110 Type 10 names 10 s)
     farm_cooldown_s: float = 30.0  # MODEL
     nominal_v: float = 800.0
     min_v: float = 640.0
     bess_droop_v: float = 10.0  # MODEL: bus 10 V low while on BESS
     utility_kv: float = 35.0
+
+    @property
+    def rect_units(self) -> int:
+        return self.rect_sections * self.rect_per_section
+
+    @property
+    def rect_min_units(self) -> int:
+        return self.rect_sections * self.rect_min_per_section
+
+    @property
+    def farm_sets(self) -> int:
+        return self.farm_sections * self.farm_per_section
 
 
 def params_from_sizing(sizing: dict[str, Any]) -> Params:
@@ -186,18 +211,24 @@ def params_from_sizing(sizing: dict[str, Any]) -> Params:
     p.nominal_v = v(basis.get("dc_nominal_v"), p.nominal_v)
     p.bess_recharge_kw = v(basis.get("bess_recharge_kw"), p.bess_recharge_kw)
     r = chain.get("mv_rectifiers") or {}
-    p.rect_units = int(v(r.get("per_path"), p.rect_units))
+    per_path = int(v(r.get("per_path"), p.rect_units))
     p.rect_unit_kw = v(r.get("unit"), p.rect_unit_kw)
-    per_sec, req_sec = int(v(r.get("per_section"), 7)), int(v(r.get("required_per_section"), 6))
-    sections = max(1, p.rect_units // max(1, per_sec))
-    p.rect_min_units = req_sec * sections
+    p.rect_per_section = int(v(r.get("per_section"), p.rect_per_section))
+    p.rect_min_per_section = int(v(r.get("required_per_section"), p.rect_min_per_section))
+    p.rect_sections = max(1, per_path // max(1, p.rect_per_section))
     b = chain.get("bess") or {}
     p.bess_kwh = v(b.get("installed"), p.bess_kwh / 1000.0) * 1000.0
     conv = int(v(b.get("converters"), 22)) // 2
     p.bess_conv_kw = conv * v(b.get("converter_unit"), 2500.0)
     g = chain.get("generators") or {}
-    p.farm_sets = int(v(g.get("per_path"), p.farm_sets))
+    p.farm_sections = int(v(g.get("sections"), p.farm_sections))
+    p.farm_per_section = int(v(g.get("per_section"), p.farm_per_section))
+    req = int(v(g.get("required_units"), p.farm_required_per_section * p.farm_sections))
+    p.farm_required_per_section = max(1, req // max(1, p.farm_sections))
     p.farm_set_kw = v(g.get("unit"), p.farm_set_kw)
+    st = chain.get("stepup_transformers") or {}
+    p.stepup_units = int(v(st.get("per_path"), p.stepup_units))
+    p.stepup_mva = v(st.get("unit"), p.stepup_mva)
     u = chain.get("utility_feed") or {}
     p.utility_kv = v(u.get("voltage"), p.utility_kv)
     return p
@@ -209,7 +240,7 @@ class DPath:
     utility_ok: bool = True
     input_closed: bool = True
     source: str = SRC_UTILITY
-    units_out: int = 0
+    units_out: list[int] = field(default_factory=lambda: [0, 0])  # per rectifier section
     rect_out_kw: float = 0.0  # delivered by the rectifiers (load + recharge)
     sscb: str = CLOSED
     sscb_trip: str | None = None
@@ -248,6 +279,7 @@ class BuildingD:
         for p in PATHS:
             plant.paths[p] = DPath(
                 path=p,
+                units_out=[0] * plant.params.rect_sections,
                 rect_out_kw=share,
                 farm_since=now,
                 bus_v=plant.params.nominal_v,
@@ -268,7 +300,10 @@ class BuildingD:
 
     # ── Derived quantities ──────────────────────────────────────────
     def units_in(self, p: DPath) -> int:
-        return max(0, self.params.rect_units - p.units_out)
+        return sum(self.section_in(p, i) for i in range(self.params.rect_sections))
+
+    def section_in(self, p: DPath, i: int) -> int:
+        return max(0, self.params.rect_per_section - p.units_out[i])
 
     def input_live(self, p: DPath) -> bool:
         if not p.input_closed:
@@ -592,16 +627,22 @@ class BuildingD:
                 if not p.utility_ok:
                     return "No utility voltage on the 35 kV incomer."
                 return None
-            if command == "UNIT_OUT":
-                if self.units_in(p) - 1 < pr.rect_min_units:
-                    return (
-                        f"{self.units_in(p)} of {pr.rect_units} modules in service: one more out "
-                        f"leaves {self.units_in(p) - 1}, below the {pr.rect_min_units} the path "
-                        "needs (N+1 per section used)."
-                    )
-                return None
-            if command == "UNIT_IN":
-                return None if p.units_out > 0 else "Every module is in service."
+            if command.startswith(("UNIT_OUT_S", "UNIT_IN_S")):
+                i = int(command[-1]) - 1
+                if not 0 <= i < pr.rect_sections:
+                    return f"No rectifier section {i + 1} on this path."
+                n_in = self.section_in(p, i)
+                if command.startswith("UNIT_OUT"):
+                    if n_in - 1 < pr.rect_min_per_section:
+                        return (
+                            f"Section {i + 1}: {n_in} of {pr.rect_per_section} modules in service; "
+                            f"one more out leaves {n_in - 1}, below the {pr.rect_min_per_section} "
+                            "the section needs (its +1 is already out)."
+                        )
+                    return None
+                return (
+                    None if p.units_out[i] > 0 else f"Section {i + 1}: every module is in service."
+                )
         if kind == KIND_SSCB:
             if command == "OPEN":
                 if p.sscb != CLOSED:
@@ -691,10 +732,11 @@ class BuildingD:
             elif command == "RETRANSFER_TO_UTILITY":
                 p.source = SRC_UTILITY
                 p.rect_out_kw = 0.0
-            elif command == "UNIT_OUT":
-                p.units_out += 1
-            elif command == "UNIT_IN":
-                p.units_out = max(0, p.units_out - 1)
+            elif command.startswith("UNIT_OUT_S"):
+                p.units_out[int(command[-1]) - 1] += 1
+            elif command.startswith("UNIT_IN_S"):
+                i = int(command[-1]) - 1
+                p.units_out[i] = max(0, p.units_out[i] - 1)
         elif kind == KIND_SSCB:
             if command == "OPEN":
                 p.sscb, p.sscb_trip = OPEN, None
@@ -752,8 +794,9 @@ class BuildingD:
                 return {"tone": "crit", "text": "No input: utility lost, farm not on bus"}
             if p.source == SRC_FARM:
                 return {"tone": "warn", "text": "Input on the generator farm"}
-            if p.units_out:
-                return {"tone": "info", "text": f"{p.units_out} module(s) out of service"}
+            if any(p.units_out):
+                out = ", ".join(f"S{i + 1}: {n} out" for i, n in enumerate(p.units_out) if n)
+                return {"tone": "info", "text": f"Modules out of service ({out})"}
             return {"tone": "ok", "text": "Input on utility"}
         if kind == KIND_SSCB:
             if p.sscb == TRIPPED:
@@ -802,7 +845,15 @@ class BuildingD:
             return [
                 r("Input voltage (3-phase AC)", kv, "kV", 1),
                 r("Output to bus", p.rect_out_kw if self.rect_feeds_bus(p) else 0.0, "kW", 0),
-                r("Modules in service", self.units_in(p), f"of {pr.rect_units}", 0),
+                *[
+                    r(
+                        f"Section {i + 1} modules in service",
+                        self.section_in(p, i),
+                        f"of {pr.rect_per_section}",
+                        0,
+                    )
+                    for i in range(pr.rect_sections)
+                ],
                 r("Capacity", self.rect_capacity_kw(p), "kW", 0),
                 r("Source ramp limit (model)", self.ramp_kw_s(p), "kW/s", 0),
             ]
@@ -825,8 +876,14 @@ class BuildingD:
             ]
         on_load = p.farm == FARM_ON_LOAD
         return [
-            r("Sets", pr.farm_sets, "sets", 0),
+            r("Sets", pr.farm_sets, f"in {pr.farm_sections} sections of {pr.farm_per_section}", 0),
             r("Rated", pr.farm_sets * pr.farm_set_kw, "kW", 0),
+            r(
+                "Rated with one set out per section",
+                (pr.farm_sets - pr.farm_sections) * pr.farm_set_kw,
+                "kW",
+                0,
+            ),
             r("Output", p.rect_out_kw if on_load else 0.0, "kW", 0),
             r("Bus voltage (13.8 kV, 3-phase AC)", 13.8 if p.farm in _FARM_LIVE else 0.0, "kV", 1),
             r("Start delay (model)", pr.farm_start_s, "s", 0),
@@ -846,7 +903,22 @@ class BuildingD:
                     "input_live": self.input_live(p),
                     "rect_units_in": self.units_in(p),
                     "rect_units": pr.rect_units,
-                    "rect_n1_ok": self.units_in(p) > pr.rect_min_units,
+                    "rect_n1_ok": all(
+                        self.section_in(p, i) > pr.rect_min_per_section
+                        for i in range(pr.rect_sections)
+                    ),
+                    "rect_sections": [
+                        {
+                            "section": i + 1,
+                            "in_service": self.section_in(p, i),
+                            "of": pr.rect_per_section,
+                            "n1_ok": self.section_in(p, i) > pr.rect_min_per_section,
+                        }
+                        for i in range(pr.rect_sections)
+                    ],
+                    "farm_sets": pr.farm_sets,
+                    "farm_sections": pr.farm_sections,
+                    "farm_per_section": pr.farm_per_section,
                     "rect_capacity_kw": round(self.rect_capacity_kw(p)),
                     "rect_out_kw": round(p.rect_out_kw),
                     "sscb": p.sscb,
@@ -890,6 +962,8 @@ class BuildingD:
         pr = self.params
         farm_sets = 0
         farm_kv = 0.0
+        # The site model has one farm component (gen_farm_d) = path A's
+        # farm; path B's farm has no telemetry component yet.
         for p in self.paths.values():
             s = "" if p.path == "a" else "_b"
             out[f"utility_feed_d{s}:utility_voltage_kv"] = pr.utility_kv if p.utility_ok else 0.0
@@ -907,7 +981,7 @@ class BuildingD:
             out[f"{sscb}:sscb_junction_T_c"] = (
                 30.0 + 25.0 * (amps / nominal_a) if nominal_a else 30.0
             )
-            if p.farm in _FARM_LIVE:
+            if p.path == "a" and p.farm in _FARM_LIVE:
                 farm_sets += pr.farm_sets
                 farm_kv = 13.8
         out["gen_farm_d:farm_units_online_count"] = float(farm_sets)

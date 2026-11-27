@@ -57,6 +57,9 @@ class TestParams:
         p = params()
         assert p.it_kw == 50000.0
         assert (p.rect_units, p.rect_min_units, p.rect_unit_kw) == (14, 12, 5000.0)
+        assert (p.rect_sections, p.rect_per_section, p.rect_min_per_section) == (2, 7, 6)
+        assert (p.farm_sections, p.farm_per_section, p.farm_required_per_section) == (2, 13, 12)
+        assert (p.stepup_units, p.stepup_mva) == (2, 80.0)
         assert p.bess_kwh == 15000.0
         assert p.bess_conv_kw == 27500.0  # 11 converters x 2.5 MW per path
         assert (p.farm_sets, p.farm_set_kw) == (26, 3200.0)
@@ -179,12 +182,36 @@ class TestInterlocks:
         assert s["a"]["carrying_kw"] == 0  # racks draw from B first
         assert s["b"]["carrying_kw"] == 50000
 
-    def test_rectifier_units_floor(self):
+    def test_rectifier_sections_n_plus_1_each(self):
         pl = plant()
-        pl.operate(bd.KIND_RECT, "a", "UNIT_OUT", 0.0)
-        pl.operate(bd.KIND_RECT, "a", "UNIT_OUT", 0.0)
-        assert "below the 12" in pl.blocked(bd.KIND_RECT, "a", "UNIT_OUT")
-        assert paths(pl, 0.0)["a"]["rect_n1_ok"] is False
+        assert pl.blocked(bd.KIND_RECT, "a", "UNIT_OUT_S1") is None
+        pl.operate(bd.KIND_RECT, "a", "UNIT_OUT_S1", 0.0)
+        # section 1 has used its +1; section 2 still has its own
+        assert "below the 6" in pl.blocked(bd.KIND_RECT, "a", "UNIT_OUT_S1")
+        assert pl.blocked(bd.KIND_RECT, "a", "UNIT_OUT_S2") is None
+        s = paths(pl, 0.0)["a"]
+        assert s["rect_units_in"] == 13
+        assert [x["in_service"] for x in s["rect_sections"]] == [6, 7]
+        assert s["rect_n1_ok"] is False
+        assert "every module" in pl.blocked(bd.KIND_RECT, "a", "UNIT_IN_S2").lower()
+        pl.operate(bd.KIND_RECT, "a", "UNIT_IN_S1", 0.0)
+        assert paths(pl, 0.0)["a"]["rect_n1_ok"] is True
+
+    def test_section_minimums_still_carry_a_whole_path(self):
+        pl = plant()
+        pl.operate(bd.KIND_RECT, "b", "UNIT_OUT_S1", 0.0)
+        pl.operate(bd.KIND_RECT, "b", "UNIT_OUT_S2", 0.0)
+        pl.bus_fault("a")
+        pl.advance(5.0)
+        b = paths(pl, 5.0)["b"]
+        assert b["rect_capacity_kw"] == 60000  # 12 x 5 MW >= 50 MW hall
+        assert b["carrying_kw"] == 50000
+        assert pl.load_lost is False
+
+    def test_readings_show_both_sections(self):
+        labels = [r["label"] for r in plant().readings(bd.KIND_RECT, "a")]
+        assert "Section 1 modules in service" in labels
+        assert "Section 2 modules in service" in labels
 
     def test_unknown_command(self):
         assert "Unknown command" in plant().blocked(bd.KIND_SSCB, "a", "EXPLODE")
