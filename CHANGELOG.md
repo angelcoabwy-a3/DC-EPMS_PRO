@@ -13,6 +13,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P0 + P1-B + P1-C (2026-12-06): first-screen credibility
+
+Roadmap: `claude/05_ROADMAP_POLISH_2026-12-06.md` (project docs). Base
+`24daf1a`. Lots 14-15 (`a779882`, `c1bdd43`) were not on origin on this
+date; the lot was rebased onto them on the operator workstation.
+
+- P0 baseline (Linux, Python 3.13, no PostgreSQL, no chromadb): pytest
+  2163 passed / 9 skipped / 3 pre-existing optimizer errors; vitest 986 /
+  61 files. Headless sweep of the 25 nav routes at 1920x1080, 1536x730,
+  440x956 (75 screenshots, logged in as `manager`): console errors only
+  the designed 503s of Optimizer and Tech Assist. Screenshots are kept
+  out of the repo (size) and delivered with the bundle.
+- **DC-EPMS-051 RESOLVED**: Overview PUE card and advisories use the
+  Phase 1 bands of `config/pue_targets.yml` (target 1.30, warn 1.45,
+  crit 1.60), fetched from `GET /api/physics/pue/phase_1`; defaults
+  mirror the file and a vitest fence fails on drift. Between target and
+  warn there is no banner (the permanent "PUE trending upward" is gone);
+  the card sub-label shows target and warn.
+- **DC-EPMS-054 RESOLVED**: Mission Control carries one label,
+  "Simulated" (neutral grey; amber stays reserved for warning states).
+  The nav "spike" tag and the "B1 production" header are removed.
+- **DC-EPMS-055 RESOLVED (wording)**: 118 / 250 / 368 are labelled as
+  design in the header, boot splash, System Info and the Overview fleet
+  card; the fleet card adds the site model count from the CMMS rack
+  assets; Mission Control states "50 of 118 Phase 1 design racks
+  modelled". The site model still carries 50 Phase 1 racks.
+- **DC-EPMS-061 RESOLVED (metadata part)**: `site.it_capacity_mw` 66.76
+  (118 x 142 kW + 250 x 200 kW) and `site.total_capacity_mw` 79.28 (at the
+  design PUE targets), legacy and v2 models; pytest fence derives both
+  from `pue_targets.yml`. The oil-temperature tag on a dry-type
+  transformer (other half of 061) is not touched.
+- Floors (Linux): pytest 2167 passed (legacy and `DC_EPMS_SITE_MODEL=v2`),
+  3 pre-existing optimizer errors; vitest 999 / 62 files. Pre-commit
+  hooks pass on all changed files.
+
+#### Found during the sweep, NOT fixed (operator decision)
+
+- **DC-EPMS-078 (MEDIUM)**: Mission Control Yard card shows the retired
+  design (27.5 kV utility, 4 x 2 MW gensets, 2 ATS) instead of the closed
+  design (13.8 kV generation, 9 x 2.75 MW per path, MV transfer 52-U /
+  52-GM, no 480 V ATS). Static text in `frontend/index.html`.
+- **DC-EPMS-079 (LOW)**: the Building D target "Q2 2026" is in the past
+  (Overview IT load card, System Info, PUE Phase 2 tag, Mission Control
+  Building D tag, `pue_targets.yml` description). Needs a new date or no
+  date.
+- **DC-EPMS-080 (LOW)**: the Overview IT load card shows the Phase 1
+  design load (16,756 kW) while Mission Control shows the modelled racks
+  (7.1 MW). Both are labelled, but side by side they read as a
+  contradiction.
+- Note: "67 MW" in the header is IT load; the facility figure at the
+  design PUE targets is about 79 MW.
+
 ### Lots 14-15 (2026-11-27): one farm per path, rectifier sections
 
 - `a779882` Building D plant: rectifier groups as 2 sections of 7 x 5 MW
