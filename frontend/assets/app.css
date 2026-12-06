@@ -207,6 +207,19 @@ body {
     border-radius: 2px;
     vertical-align: middle;
 }
+/* DC-EPMS-054: neutral "Simulated" provenance tag. Amber stays reserved
+   for operational warning states (amber-overloading rule). */
+.mc-tag.mc-tag-sim {
+    background: rgba(148, 163, 184, 0.10);
+    border-color: rgba(148, 163, 184, 0.45);
+    color: var(--text-muted);
+}
+.mc-rack-note {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
 .nav-item-tag {
     font-size: 8.5px;
     color: var(--warn, #f59e0b);

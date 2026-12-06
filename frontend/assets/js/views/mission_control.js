@@ -1,7 +1,7 @@
 /* ════════════════════════════════════════════════════════════════
  * DC-EPMS PRO — views/mission_control.js
  *
- * B1 PRODUCTION — Mission Control (Tesla Megapack Grid Operations
+ * B1 — Mission Control (Tesla Megapack Grid Operations
  *                                  aesthetic, click-to-drill).
  *
  * Implements the contract from
@@ -604,6 +604,16 @@ function _hudOnResize() {
     _hudApplyLayout();
 }
 
+// DC-EPMS-055: honest rack wording. Counts on the building cards are the
+// racks modelled in the site model, not the Phase 1 design count.
+function rackNoteText(modelled, design) {
+    const m = Number.isFinite(modelled) ? modelled : null;
+    const d = Number.isFinite(design) && design > 0 ? design : null;
+    if (m === null) return 'Rack counts: racks modelled in the site model.';
+    if (d === null) return `Rack counts: ${m} racks modelled in the site model.`;
+    return `Rack counts: ${m} of ${d} Phase 1 design racks modelled in the site model.`;
+}
+
 // ─── Live data fetch + apply to overlay cards ──────────────────
 async function _fetchLiveData() {
     try {
@@ -630,6 +640,10 @@ async function _fetchLiveData() {
             _liveData.B_racks = byPath.B;
             _liveData.A_mw = (byPath.A * 142) / 1000;          // GB200 142 kW/rack
             _liveData.B_mw = (byPath.B * 142) / 1000;
+            // DC-EPMS-055: say what the counts are. Design count from
+            // config/pue_targets.yml via /api/physics/pue.
+            const note = document.getElementById('mc-rack-note');
+            if (note) note.textContent = rackNoteText(byPath.A + byPath.B, pueResp?.phase_1?.rack_count);
         }
         // Anomaly count per path: count predictive_kalman pending WOs
         // whose asset_id contains a path-letter pattern. Matches our
@@ -1055,6 +1069,7 @@ export function stopMissionControl() { _stop(); }
 //  real _boot()/WebGLRenderer. Keep this surface minimal + explicit.
 // ════════════════════════════════════════════════════════════════
 export const __mc_test__ = {
+    rackNoteText,
     // Drill-down state-machine handlers (post DC-EPMS-MC-001 fix)
     onClick:          _onClick,
     onPointerMove:    _onPointerMove,

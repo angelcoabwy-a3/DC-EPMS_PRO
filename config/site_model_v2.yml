@@ -8,8 +8,8 @@ site:
   name: A3-Alpha Toronto Area
   display_path: A3-Alpha
   classification: tier_iv_uptime
-  it_capacity_mw: 40.0
-  total_capacity_mw: 56.0
+  it_capacity_mw: 66.76
+  total_capacity_mw: 79.28
   redundancy:
     electrical: 2N
     cooling: N+1

@@ -9,6 +9,8 @@
  * backend.
  * ════════════════════════════════════════════════════════════════ */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { __overview_test__, healthPill } from '/assets/js/views/overview.js';
 import { isRegistered } from '/assets/js/core/router.js';
@@ -45,8 +47,9 @@ describe('T2.1 Vector 4b — views/overview.js KPIs + severity', () => {
         document.body.innerHTML = `
             <div id="kpi-pue"></div><div id="kpi-temp"></div>
             <div id="kpi-load"></div><div id="kpi-racks"></div>`;
-        updateKPIs({ pue: 1.45, hall_temp_c: 36, it_load_kw: 5000, rack_count: 118, rack_tdp_kw: 142 });
-        expect(document.getElementById('kpi-pue').textContent).toBe('1.450');
+        // DC-EPMS-051: crit band starts above 1.60 (config/pue_targets.yml).
+        updateKPIs({ pue: 1.65, hall_temp_c: 36, it_load_kw: 5000, rack_count: 118, rack_tdp_kw: 142 });
+        expect(document.getElementById('kpi-pue').textContent).toBe('1.650');
         expect(document.getElementById('kpi-pue').className).toContain('crit');
         expect(document.getElementById('kpi-racks').textContent).toBe('118 × 142kW');
     });
@@ -126,5 +129,62 @@ describe('DC-EPMS-071 — health pills tri-state', () => {
         const el = pill();
         healthPill(el, { status: 'disabled', reason: '<img src=x onerror=alert(1)>' }, 'Gemma 4');
         expect(el.querySelector('img')).toBeNull();
+    });
+});
+
+
+describe('DC-EPMS-051 — PUE bands from config/pue_targets.yml', () => {
+    const { pueClass, applyPueBands, pueBands, PUE_BANDS_DEFAULT,
+        checkAdvisories } = __overview_test__;
+
+    function phase1FromYaml() {
+        const yml = fs.readFileSync(path.join(process.cwd(), 'config/pue_targets.yml'), 'utf8');
+        const block = yml.split(/^phase_2:/m)[0].split(/^phase_1:/m)[1];
+        const num = (key) => Number(block.match(new RegExp(`^\\s+${key}:\\s*([0-9.]+)`, 'm'))[1]);
+        return { target: num('target_pue'), warn: num('warn_threshold'), crit: num('crit_threshold') };
+    }
+
+    it('defaults mirror the phase_1 block of config/pue_targets.yml (drift fence)', () => {
+        expect({ ...PUE_BANDS_DEFAULT }).toEqual(phase1FromYaml());
+    });
+
+    it('classifies by band: ok up to warn, warn up to crit, crit above', () => {
+        expect(pueClass(1.29)).toBe('ok');
+        expect(pueClass(1.323)).toBe('ok');   // above target, inside the normal band
+        expect(pueClass(1.45)).toBe('ok');
+        expect(pueClass(1.50)).toBe('warn');
+        expect(pueClass(1.61)).toBe('crit');
+    });
+
+    it('raises no PUE banner between target and warn (the old permanent banner)', () => {
+        document.body.innerHTML = '<div id="advisory-zone"></div>';
+        checkAdvisories({ pue: 1.323, hall_temp_c: 22 });
+        expect(document.getElementById('advisory-zone').textContent).not.toMatch(/PUE/);
+    });
+
+    it('raises the warn banner above warn and the crit banner above crit', () => {
+        document.body.innerHTML = '<div id="advisory-zone"></div>';
+        const zone = document.getElementById('advisory-zone');
+        checkAdvisories({ pue: 1.50, hall_temp_c: 22 });
+        expect(zone.textContent).toContain('PUE above warning band');
+        expect(zone.textContent).toContain('1.45');
+        checkAdvisories({ pue: 1.65, hall_temp_c: 22 });
+        expect(zone.textContent).toContain('PUE efficiency alert');
+        expect(zone.textContent).toContain('1.60');
+    });
+
+    it('applies bands served by /api/physics/pue/phase_1 and updates the KPI sub-label', () => {
+        document.body.innerHTML = '<div id="kpi-pue-sub"></div>';
+        expect(applyPueBands({ target_pue: 1.25, warn_threshold: 1.35, crit_threshold: 1.5 })).toBe(true);
+        expect(pueBands()).toEqual({ target: 1.25, warn: 1.35, crit: 1.5 });
+        expect(pueClass(1.40)).toBe('warn');
+        expect(document.getElementById('kpi-pue-sub').textContent).toBe('Target < 1.25 · warn > 1.35');
+    });
+
+    it('rejects malformed or inverted bands and keeps the defaults', () => {
+        expect(applyPueBands(null)).toBe(false);
+        expect(applyPueBands({ target_pue: '1.3', warn_threshold: 1.45, crit_threshold: 1.6 })).toBe(false);
+        expect(applyPueBands({ target_pue: 1.3, warn_threshold: 1.7, crit_threshold: 1.6 })).toBe(false);
+        expect(pueBands()).toEqual({ ...PUE_BANDS_DEFAULT });
     });
 });

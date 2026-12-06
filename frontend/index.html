@@ -73,7 +73,7 @@
             <span class="sep">·</span>
             <span>Path C2</span>
             <span class="sep">·</span>
-            <span>67 MW · 368 racks</span>
+            <span>67 MW · 368 racks (design)</span>
         </div>
         <div class="boot-splash-meta-sub">
             <span>Phase 1: 118 GB200 NVL72 @ 480 VAC trif&aacute;sico</span>
@@ -101,7 +101,7 @@
         <div class="facility-info" data-demo-chrome="facility">
             <span>A&sup3; Semiconductor Systems — Edge Operations</span>
             <span>Tier IV 2N (Path C2) - 67 MW total</span>
-            <span>P1: 118 GB200 NVL72 / P2: 250 GB300 NVL144</span>
+            <span>Design P1: 118 GB200 NVL72 / P2: 250 GB300 NVL144</span>
         </div>
         <div class="spacer"></div>
         <div class="status-pill" id="health-pg" data-label="PostgreSQL"><span class="dot"></span><span class="lbl">PostgreSQL</span></div>
@@ -176,7 +176,7 @@
                 <div class="nav-item" data-route="tech-assist"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="life-buoy"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg></span>Tech Assist</div>
                 <div class="nav-item" data-route="multi-agent"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Multi-Agent</div>
                 <div class="nav-item" data-route="rack-heatmap"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="grid"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span>Rack Heatmap</div>
-                <div class="nav-item" data-route="mission-control"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="box"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Mission Control <sup class="nav-item-tag">spike</sup></div>
+                <div class="nav-item" data-route="mission-control"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="box"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Mission Control</div>
                 <div class="nav-item" data-route="hall-3d"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="server"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></span>3D Hall <sup class="nav-item-tag">design</sup></div>
             </div>
 
@@ -206,7 +206,7 @@
                 <div class="kpi-card">
                     <div class="label">PUE</div>
                     <div class="value ok" id="kpi-pue">—</div>
-                    <div class="sub">Target &lt; 1.30</div>
+                    <div class="sub" id="kpi-pue-sub">Target &lt; 1.30 · warn &gt; 1.45</div>
                 </div>
                 <div class="kpi-card">
                     <div class="label">Hall temperature</div>
@@ -219,9 +219,9 @@
                     <div class="sub">P1 Nominal 16.8 MW (P2: +50 MW Q2 2026)</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="label">Blackwell fleet</div>
+                    <div class="label">Blackwell fleet · design</div>
                     <div class="value" id="kpi-racks">—</div>
-                    <div class="sub">GB200 NVL72 DLC (Phase 1)</div>
+                    <div class="sub" id="kpi-racks-sub">GB200 NVL72 DLC (Phase 1)</div>
                 </div>
             </div>
             <div class="kpi-source-note" id="kpi-source-note" hidden>Hall temperature, IT load and fleet: in-process Path C2 simulator (no TimescaleDB row). Hall temperature = mean rack inlet.</div>
@@ -2298,7 +2298,7 @@
                 </div>
             </div>
 
-            <!-- ══════════ View: Mission Control (B1 production) ══════════
+            <!-- ══════════ View: Mission Control (B1, simulated data) ══════════
                  Tesla Megapack Grid Operations aesthetic per
                  docs/design/B1-mission-control-brief.md.
                  - 4 buildings rendered as glass-panel meshes with
@@ -2312,10 +2312,11 @@
                  Driven by frontend/assets/js/views/mission_control.js. -->
             <div class="view" id="view-mission-control" hidden>
                 <div class="view-hdr">
-                    <h2>Mission Control <span class="mc-tag">B1 production</span></h2>
+                    <h2>Mission Control <span class="mc-tag mc-tag-sim" title="Every value on this view comes from the in-process simulator or the design model; no field equipment is connected.">Simulated</span></h2>
                     <div class="view-sub">
                         A3-Alpha Toronto Area · Path C2 · 67 MW total · Tier IV 2N ·
                         Click any building to drill into its details.
+                        <span class="mc-rack-note" id="mc-rack-note">Rack counts: racks modelled in the site model.</span>
                     </div>
                 </div>
                 <div class="mc-canvas-wrap" id="mc-canvas-wrap">
@@ -2411,7 +2412,7 @@
                     <div><strong>Facility:</strong> A3-Alpha Toronto Area</div>
                     <div><strong>Operator:</strong> a3semi (A-Cubed Semiconductor Systems Inc.)</div>
                     <div><strong>Standards:</strong> CSA Z462 · NFPA 70E/110 · ASHRAE A2 · IEC 62443 · ISO 22301</div>
-                    <div><strong>Hardware:</strong> 118 GB200 (P1) + 250 GB300 (P2 Q2-2026)</div>
+                    <div><strong>Hardware (design):</strong> 118 GB200 (P1) + 250 GB300 (P2 Q2-2026)</div>
                     <div><strong>Cooling:</strong> DLC 18°C inlet · 45°C outlet max</div>
                     <div><strong>Lead:</strong> W. Angel (CTO)</div>
                 </div>

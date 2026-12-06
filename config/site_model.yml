@@ -9,7 +9,8 @@
 #    - procedure_engine zone-aware MOPs
 #
 #  Topology summary:
-#    - 40 MW IT design load (118 GB200 NVL72 racks @ 142 kW)
+#    - Phase 1 IT design load 16.76 MW (118 GB200 NVL72 racks @ 142 kW);
+#      Path C2 IT total 66.76 MW with Building D (250 GB300 @ 200 kW)
 #    - 2 Data Halls (DH-A, DH-B) on independent 2N power paths
 #    - 3 chillers in N+1 configuration (2 active, 1 spare)
 #    - 2 Electrical Rooms walled apart (Tier IV compartmentalization)
@@ -33,8 +34,11 @@ site:
   name: "A3-Alpha Toronto Area"
   display_path: "A3-Alpha"
   classification: tier_iv_uptime
-  it_capacity_mw: 40.0
-  total_capacity_mw: 56.0
+  # DC-EPMS-061: Path C2 (sealed 2026-05-05). IT = 118 x 142 kW + 250 x 200 kW.
+  # Facility figure at the design PUE targets of config/pue_targets.yml
+  # (16.756 x 1.30 + 50 x 1.15); a design estimate, not a utility contract.
+  it_capacity_mw: 66.76
+  total_capacity_mw: 79.28
   redundancy:
     electrical: 2N
     cooling: N+1

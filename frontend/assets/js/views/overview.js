@@ -27,6 +27,10 @@ import { escapeHTML } from '../core/sanitize.js';
 let _initialized = false;
 let _intervals = [];
 
+// DC-EPMS-051: mirror of config/pue_targets.yml phase_1 (target_pue,
+// warn_threshold, crit_threshold). Fenced by tests/frontend/overview.test.js.
+const PUE_BANDS_DEFAULT = Object.freeze({ target: 1.30, warn: 1.45, crit: 1.60 });
+
 // ── State ──────────────────────────────────────────────────────────
 const state = {
     pueHistory: [],
@@ -37,6 +41,11 @@ const state = {
     agentSources: [],
     mediaRecorder: null,
     isRecording: false,
+    // DC-EPMS-051: Phase 1 PUE bands. Source of truth is
+    // config/pue_targets.yml, served by GET /api/physics/pue/phase_1.
+    // These defaults mirror that file (a vitest fence fails if they
+    // drift) and are used until the first fetch answers.
+    pueBands: { ...PUE_BANDS_DEFAULT },
 };
 
 // ── DOM references ─────────────────────────────────────────────────
@@ -155,14 +164,69 @@ function handleTelemetry(point) {
     checkAdvisories(point);
 }
 
+// ── PUE bands (DC-EPMS-051) ────────────────────────────────────────
+function pueClass(pue) {
+    const b = state.pueBands;
+    if (pue > b.crit) return 'crit';
+    if (pue > b.warn) return 'warn';
+    return 'ok';
+}
+
+function renderPueBands() {
+    const sub = $('kpi-pue-sub');
+    if (!sub) return;
+    const b = state.pueBands;
+    sub.textContent = `Target < ${b.target.toFixed(2)} · warn > ${b.warn.toFixed(2)}`;
+}
+
+function applyPueBands(d) {
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v > 1;
+    if (!d || !ok(d.target_pue) || !ok(d.warn_threshold) || !ok(d.crit_threshold)) return false;
+    if (!(d.target_pue <= d.warn_threshold && d.warn_threshold < d.crit_threshold)) return false;
+    state.pueBands = { target: d.target_pue, warn: d.warn_threshold, crit: d.crit_threshold };
+    renderPueBands();
+    return true;
+}
+
+async function fetchPueBands() {
+    try {
+        const resp = await fetch('/api/physics/pue/phase_1');
+        if (!resp.ok) return;
+        if (!applyPueBands(await resp.json())) {
+            console.warn('[overview] PUE bands response rejected; keeping defaults');
+        }
+    } catch (e) {
+        console.warn('[overview] PUE bands fetch failed:', e.message);
+    }
+}
+
+// ── Fleet: design vs modelled (DC-EPMS-055) ───────────────────────
+function renderModelledRacks(n) {
+    const sub = $('kpi-racks-sub');
+    if (!sub) return;
+    sub.textContent = Number.isFinite(n)
+        ? `GB200 NVL72 DLC (Phase 1). Site model: ${n} racks`
+        : 'GB200 NVL72 DLC (Phase 1)';
+}
+
+async function fetchModelledRacks() {
+    try {
+        const resp = await fetch('/api/cmms/assets?asset_type=it_rack&limit=500');
+        if (!resp.ok) return;
+        const d = await resp.json();
+        const assets = Array.isArray(d && d.assets) ? d.assets : null;
+        if (!assets) return;
+        renderModelledRacks(assets.filter((a) => a.path === 'A' || a.path === 'B').length);
+    } catch (e) {
+        console.warn('[overview] rack count fetch failed:', e.message);
+    }
+}
+
 function updateKPIs(p) {
     const pueEl = els.pueValue();
     if (pueEl) {
         pueEl.textContent = fmt.pue(p.pue);
-        pueEl.className = 'value ' + (
-            p.pue > 1.40 ? 'crit'
-                : p.pue > 1.30 ? 'warn' : 'ok'
-        );
+        pueEl.className = 'value ' + pueClass(p.pue);
     }
     const tempEl = els.tempValue();
     if (tempEl) {
@@ -185,13 +249,18 @@ function checkAdvisories(point) {
     if (!zone) return;
     zone.innerHTML = '';
 
-    if (point.pue > 1.40) {
+    // DC-EPMS-051: advisories follow the configured bands. Between the
+    // target and the warn threshold the plant is inside its normal
+    // band (the PUE panel reports "good"), so no banner is raised.
+    const b = state.pueBands;
+    if (point.pue > b.crit) {
         addAdvisory(zone, 'crit', 'PUE efficiency alert',
-            `Current PUE ${point.pue.toFixed(3)} exceeds A-Cubed Semiconductor threshold (1.40). `
+            `Current PUE ${point.pue.toFixed(3)} exceeds the critical threshold (${b.crit.toFixed(2)}). `
             + 'Immediate check recommended: chiller redundancy (N-1), DLC flow, hot-aisle containment.');
-    } else if (point.pue > 1.30) {
-        addAdvisory(zone, 'warn', 'PUE trending upward',
-            `PUE ${point.pue.toFixed(3)} above target 1.30. Monitor next 15 minutes for sustained trend.`);
+    } else if (point.pue > b.warn) {
+        addAdvisory(zone, 'warn', 'PUE above warning band',
+            `PUE ${point.pue.toFixed(3)} above the warning threshold (${b.warn.toFixed(2)}); `
+            + `target ${b.target.toFixed(2)}. Monitor next 15 minutes for a sustained trend.`);
     }
 
     if (point.hall_temp_c >= 32) {
@@ -726,6 +795,10 @@ export function initOverviewView() {
     setupEventListeners();
     setupQuickActions();
 
+    renderPueBands();
+    fetchPueBands();
+    fetchModelledRacks();
+
     checkHealth();
     _intervals.push(setInterval(checkHealth, 15000));
 
@@ -753,6 +826,13 @@ export const __overview_test__ = {
     renderSiteHealth,
     severityClass,
     addAdvisory,
+    checkAdvisories,
+    pueClass,
+    applyPueBands,
+    renderModelledRacks,
+    fetchModelledRacks,
+    pueBands: () => ({ ...state.pueBands }),
+    PUE_BANDS_DEFAULT,
     initOverviewView,
     refreshLatestKpi,
     loadHistoricalTelemetry,
@@ -763,6 +843,7 @@ export const __overview_test__ = {
         _kpiPollStarted = false;
         state.incidents = [];
         state.pueHistory = [];
+        state.pueBands = { ...PUE_BANDS_DEFAULT };
         state.agentBuffer = '';
         state.agentSources = [];
         _intervals.forEach(clearInterval);
