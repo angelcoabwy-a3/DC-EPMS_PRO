@@ -40,7 +40,7 @@ phase_1:
   lighting_aux_fraction: 0.005
 
 phase_2:
-  description: "Building D (target Q2 2026) — 250 GB300 NVL144 racks @ 200 kW, 800 VDC unipolar TN-S"
+  description: "Building D (design) — 250 GB300 NVL144 racks @ 200 kW, 800 VDC unipolar TN-S"
   voltage_class: "800 VDC unipolar TN-S"
   ups_topology: "MV rectifier + BESS 2.5 MWh + DC distribution"
   rack_count: 250

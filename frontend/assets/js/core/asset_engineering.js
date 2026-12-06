@@ -430,7 +430,7 @@ function _designSection(id) {
     };
     const [title, body] = SPECS[id] || ['PHASE 2 DESIGN', 'Path C2 design scope.'];
     return `<div class="eng-section eng-design" data-eng="design">
-        <div class="eng-design-badge">DESIGN · PH2 · TARGET Q2 2026 — NOT DEPLOYED</div>
+        <div class="eng-design-badge">DESIGN · PH2 — NOT DEPLOYED</div>
         <div class="sld-info-eyebrow">${escapeHTML(title)}</div>
         <p class="eng-design-body">${escapeHTML(body)}</p>
         ${_origin('Design data only — no live telemetry exists for Phase 2 assets')}

@@ -216,7 +216,7 @@
                 <div class="kpi-card">
                     <div class="label">IT load</div>
                     <div class="value" id="kpi-load">—</div>
-                    <div class="sub">P1 Nominal 16.8 MW (P2: +50 MW Q2 2026)</div>
+                    <div class="sub">P1 nominal 16.8 MW (P2 design: +50 MW)</div>
                 </div>
                 <div class="kpi-card">
                     <div class="label">Blackwell fleet · design</div>
@@ -316,7 +316,7 @@
                         <div class="pue-card-residual" data-field="residual">first-law —</div>
                     </div>
                     <div class="pue-card pue-card-design" id="pue-card-phase-2">
-                        <div class="pue-card-phase">PHASE 2 <span class="pue-card-badge">design Q2 2026</span></div>
+                        <div class="pue-card-phase">PHASE 2 <span class="pue-card-badge">design</span></div>
                         <div class="pue-card-voltage" data-field="voltage">—</div>
                         <div class="pue-card-value-row">
                             <span class="pue-card-value" data-field="pue">—</span>
@@ -2350,7 +2350,7 @@
                         </div>
                         <div class="mc-overlay-card mc-overlay-card-design" id="mc-card-d" data-building="building_d" hidden
                              role="button" tabindex="0" aria-label="Drill into Building D - open Tech Assist">
-                            <div class="mc-card-title">Building D <span class="mc-card-sub mc-card-sub-design">design Q2 2026</span></div>
+                            <div class="mc-card-title">Building D <span class="mc-card-sub mc-card-sub-design">design</span></div>
                             <div class="mc-card-voltage">800 VDC unipolar TN-S</div>
                             <div class="mc-card-grid">
                                 <div><span class="lbl">PUE tgt</span><span class="val" id="mc-card-d-pue">1.15</span></div>
@@ -2362,15 +2362,18 @@
                         </div>
                         <div class="mc-overlay-card mc-overlay-card-yard" id="mc-card-yard" data-building="yard" hidden
                              role="button" tabindex="0" aria-label="Drill into the Yard - open Site Topology">
-                            <div class="mc-card-title">Yard <span class="mc-card-sub">utility + gensets</span></div>
-                            <div class="mc-card-voltage">27.5 kV utility &middot; 4&times; 2 MW genset</div>
+                            <!-- DC-EPMS-078: closed design (config/power_plant.yml, ADR-013);
+                                 fenced by tests/test_mc_yard_card.py. Static design basis,
+                                 not live state. -->
+                            <div class="mc-card-title">Yard <span class="mc-card-sub">paths A/B</span></div>
+                            <div class="mc-card-voltage">27.5 kV utility &middot; 13.8 kV gen, 9 per path</div>
                             <div class="mc-card-grid">
-                                <div><span class="lbl">Util</span><span class="val">27.5 kV</span></div>
-                                <div><span class="lbl">ATS</span><span class="val">2&times;</span></div>
-                                <div><span class="lbl">Gens</span><span class="val">4&times; 2 MW</span></div>
+                                <div><span class="lbl">Util</span><span class="val" data-yard="utility-kv">27.5 kV</span></div>
+                                <div><span class="lbl">Xfer</span><span class="val" data-yard="transfer">52-U/GM</span></div>
+                                <div><span class="lbl">Gens</span><span class="val" data-yard="gens">18&times; 2.75 MW</span></div>
                                 <div><span class="lbl">Cool</span><span class="val">3 chiller</span></div>
                             </div>
-                            <div class="mc-card-state">NOMINAL</div>
+                            <div class="mc-card-state mc-card-state-design">DESIGN BASIS</div>
                         </div>
                     </div>
                     <!-- Hover tooltip -->
@@ -2412,7 +2415,7 @@
                     <div><strong>Facility:</strong> A3-Alpha Toronto Area</div>
                     <div><strong>Operator:</strong> a3semi (A-Cubed Semiconductor Systems Inc.)</div>
                     <div><strong>Standards:</strong> CSA Z462 · NFPA 70E/110 · ASHRAE A2 · IEC 62443 · ISO 22301</div>
-                    <div><strong>Hardware (design):</strong> 118 GB200 (P1) + 250 GB300 (P2 Q2-2026)</div>
+                    <div><strong>Hardware (design):</strong> 118 GB200 (P1) + 250 GB300 (P2)</div>
                     <div><strong>Cooling:</strong> DLC 18°C inlet · 45°C outlet max</div>
                     <div><strong>Lead:</strong> W. Angel (CTO)</div>
                 </div>

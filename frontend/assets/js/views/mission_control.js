@@ -164,7 +164,7 @@ function _buildScene(width, height) {
     });
     const buildingD = new THREE.Mesh(dGeo, dMat);
     buildingD.position.set(0, 9, 22);
-    buildingD.userData = { id: 'building_d', displayName: 'Building D · 800 VDC unipolar TN-S · design Q2 2026', clickable: true };
+    buildingD.userData = { id: 'building_d', displayName: 'Building D · 800 VDC unipolar TN-S · design', clickable: true };
     scene.add(buildingD);
     const dEdges = new THREE.LineSegments(
         new THREE.EdgesGeometry(dGeo),

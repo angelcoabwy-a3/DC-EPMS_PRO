@@ -1327,7 +1327,7 @@ class CapacityPlannerAgent:
             verdict = VERDICT_CAUTION
             reasoning.append(
                 f"Site at {util_pct:.1f}% — entering capacity-planning "
-                f"band. Recommend reviewing Phase 2 (Building D, Q2 2026) "
+                f"band. Recommend reviewing Phase 2 (Building D, design) "
                 f"timeline."
             )
 

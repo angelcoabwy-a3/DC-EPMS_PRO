@@ -254,7 +254,7 @@ describe('B6 — mission_control breadcrumb', () => {
         document.body.innerHTML =
             '<button class="nav-item" data-route="power"></button>';
         __mc_test__.injectScene({ buildings: [
-            { id: 'building_d', displayName: 'Building D · 800 VDC unipolar TN-S · design Q2 2026' },
+            { id: 'building_d', displayName: 'Building D · 800 VDC unipolar TN-S · design' },
         ] });
         __mc_test__.drillTo('building_d', 'power');
         expect(getState('selectedAsset')).toBe('mv_rect_d');

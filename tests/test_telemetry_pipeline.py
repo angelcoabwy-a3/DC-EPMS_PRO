@@ -66,7 +66,11 @@ def test_cold_start_initializes_filter_state(pipeline, sim):
 
 
 def test_payload_shape_matches_frontend_contract(pipeline, sim):
-    """Each channel entry must have the exact 6 fields the frontend expects."""
+    """Each channel entry carries the 6 frontend fields plus raw_exceedance.
+
+    DC-EPMS-043 (ADR-024): is_anomalous is the confirmed alarm state;
+    raw_exceedance keeps the former per-emission 3-sigma flag.
+    """
     window = sim.get_window(n_samples=5)
     payload = pipeline.compute(window)
     expected_fields = {
@@ -76,6 +80,7 @@ def test_payload_shape_matches_frontend_contract(pipeline, sim):
         "is_anomalous",
         "last_emission",
         "escalation_required",
+        "raw_exceedance",
     }
     for ch_id, fields in payload.items():
         assert set(fields.keys()) == expected_fields, (

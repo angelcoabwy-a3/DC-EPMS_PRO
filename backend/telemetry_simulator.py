@@ -414,6 +414,22 @@ _CHANNELS_PER_TYPE: dict[str, int] = {
 # ─────────────────────────────────────────────────────────────────────
 #  Simulator class
 # ─────────────────────────────────────────────────────────────────────
+class TelemetryWindow(dict):
+    """One window of samples ({channel_id: ndarray}), plus provenance.
+
+    ``reacquired`` lists the channels whose SOURCE changed since the
+    previous window: a plant state overlay started or stopped driving the
+    channel (DC-EPMS-043, ADR-024). Consumers that track a channel over
+    time restart it, as after a sensor reconnect, instead of reading the
+    jump between two sources as a process change. A plain dict for every
+    other purpose.
+    """
+
+    def __init__(self, data: dict, reacquired: frozenset[str] = frozenset()):
+        super().__init__(data)
+        self.reacquired = frozenset(reacquired)
+
+
 class TelemetrySimulator:
     """Synthetic Path C2 telemetry generator backed by site_model.yml."""
 
@@ -423,6 +439,9 @@ class TelemetrySimulator:
         self._site = site_model
         self._rng = np.random.default_rng(seed)
         self._anomalies: dict[str, _AnomalyState] = {}
+        # Channels driven by the plant state overlay in the previous window
+        # (None before the first window). See TelemetryWindow.reacquired.
+        self._pinned_prev: frozenset[str] | None = None
         self._inventory: list[tuple[ComponentInfo, GeneratorFn]] = self._build_inventory()
 
         total_channels = sum(_CHANNELS_PER_TYPE[c.type] for c, _ in self._inventory)
@@ -449,7 +468,7 @@ class TelemetrySimulator:
     def component_count(self) -> int:
         return len(self._inventory)
 
-    def get_window(self, dt_seconds: float = 1.0, n_samples: int = 5) -> dict[str, np.ndarray]:
+    def get_window(self, dt_seconds: float = 1.0, n_samples: int = 5) -> TelemetryWindow:
         """Produce one window of n_samples per channel.
 
         Returns {channel_id: ndarray of shape (n_samples,) dtype float64}.
@@ -486,7 +505,11 @@ class TelemetrySimulator:
         for ch_id in expired:
             self._anomalies.pop(ch_id, None)
 
-        return out
+        pinned_now = frozenset(ch for ch in pinned if ch in out)
+        prev = self._pinned_prev
+        reacquired = frozenset() if prev is None else (pinned_now ^ prev)
+        self._pinned_prev = pinned_now
+        return TelemetryWindow(out, reacquired)
 
     def inject_anomaly(
         self,

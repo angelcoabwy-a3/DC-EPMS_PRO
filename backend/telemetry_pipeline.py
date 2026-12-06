@@ -46,6 +46,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from backend.alarm_confirmation import AlarmConfirmer, InnovationCalibration
 from backend.cyber_physical_tools import get_telemetry_payload
 
 log = logging.getLogger(__name__)
@@ -162,6 +163,7 @@ class TelemetryPipeline:
         self,
         dt_seconds: float = DEFAULT_DT_SECONDS,
         config: TelemetryChannelConfig | None = None,
+        confirmer: AlarmConfirmer | None = None,
     ):
         self.dt_seconds = float(dt_seconds)
         # filter_state is mutated in place by get_telemetry_payload
@@ -181,6 +183,13 @@ class TelemetryPipeline:
                 log.warning("[telemetry_pipeline] auto-load failed: %s; using fallbacks", e)
                 config = TelemetryChannelConfig(defaults={}, channels={})
         self._config = config
+        # DC-EPMS-043 / ADR-024: confirmation layer over the raw 3-sigma
+        # innovation test. Calibration from config/innovation_calibration.yml.
+        if confirmer is None:
+            confirmer = AlarmConfirmer.from_calibration(
+                InnovationCalibration.load(_resolve_innovation_calibration_path())
+            )
+        self._confirmer = confirmer
 
     # ── compute ────────────────────────────────────────────────────────
     def compute(self, window: dict[str, np.ndarray]) -> dict[str, dict]:
@@ -202,6 +211,28 @@ class TelemetryPipeline:
             filter_state=self._filter_state,
             delta_t_seconds=self.dt_seconds,
         )
+
+        # A channel whose source changed (plant overlay on / off) restarts
+        # its shadow filter instead of reading the jump as a fault.
+        for ch_id in getattr(window, "reacquired", ()):
+            self._confirmer.reacquire(ch_id)
+
+        # DC-EPMS-043: is_anomalous becomes the CONFIRMED alarm state of the
+        # full-rate shadow filter (windowed NIS test, fast path, off-delay;
+        # backend/alarm_confirmation.py). The raw per-emission 3-sigma flag
+        # of the Send-on-Delta filter is kept as raw_exceedance.
+        for ch_id, fields in payload.items():
+            raw = bool(fields.get("is_anomalous"))
+            metric = ch_id.split(":", 1)[-1]
+            decision = self._confirmer.step(
+                ch_id,
+                window.get(ch_id, ()),
+                F=self._config.get(metric, "F"),
+                Q=self._config.get(metric, "Q"),
+                R=self._config.get(metric, "R"),
+            )
+            fields["raw_exceedance"] = raw
+            fields["is_anomalous"] = decision.confirmed
 
         # Track anomalies for rolling-window count + escalation triage.
         now = time.time()
@@ -289,6 +320,8 @@ class TelemetryPipeline:
         """Discard filter state + anomaly log. Tests use this between cases."""
         self._filter_state.clear()
         self._anomaly_log.clear()
+        self._escalation_log.clear()
+        self._confirmer.reset()
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -299,6 +332,11 @@ _pipeline: TelemetryPipeline | None = None
 # Default config path resolves relative to project root. Callers can
 # pass an explicit path to get_pipeline() or load it themselves.
 _DEFAULT_CONFIG_PATH_PARTS = ("config", "telemetry_channels.yml")
+_INNOVATION_CALIBRATION_PARTS = ("config", "innovation_calibration.yml")
+
+
+def _resolve_innovation_calibration_path() -> Path:
+    return Path(__file__).resolve().parent.parent.joinpath(*_INNOVATION_CALIBRATION_PARTS)
 
 
 def _resolve_default_config_path() -> Path:
