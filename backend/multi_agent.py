@@ -122,7 +122,7 @@ log = logging.getLogger(__name__)
 VERDICT_APPROVE = "approve"
 VERDICT_CAUTION = "caution"
 VERDICT_HARD_STOP = "hard_stop"
-VERDICT_DEGRADED = "degraded"   # service unavailable, agent could not evaluate
+VERDICT_DEGRADED = "degraded"  # service unavailable, agent could not evaluate
 
 VALID_VERDICTS = {VERDICT_APPROVE, VERDICT_CAUTION, VERDICT_HARD_STOP, VERDICT_DEGRADED}
 
@@ -140,6 +140,7 @@ class ConsultContext:
     ``UUID`` slipping through would surface as a confusing ``KeyError``
     deep inside an agent — fail fast at the boundary instead).
     """
+
     query: str
     asset_id: str | None = None
     procedure_id: str | None = None
@@ -160,11 +161,12 @@ class ConsultContext:
 @dataclass
 class AgentVerdict:
     """A single agent's findings."""
+
     agent_name: str
-    verdict: str           # one of VALID_VERDICTS
-    summary: str           # one-line headline
-    reasoning: list[str]   # bullet points the operator can read
-    evidence_refs: list[str]   # provenance markers (e.g. "site_model:chiller_1")
+    verdict: str  # one of VALID_VERDICTS
+    summary: str  # one-line headline
+    reasoning: list[str]  # bullet points the operator can read
+    evidence_refs: list[str]  # provenance markers (e.g. "site_model:chiller_1")
     decision_time_ms: int
     # T3.3: optional advisory LLM narrative (Diagnostician only). Empty
     # for deterministic-only agents. NEVER an input to the verdict.
@@ -177,6 +179,7 @@ class AgentVerdict:
 @dataclass
 class ConsensusResult:
     """Aggregate verdict over the six agents."""
+
     consensus: str
     safety_officer_veto: bool
     agents: list[AgentVerdict] = field(default_factory=list)
@@ -247,16 +250,15 @@ async def _collect_kalman_lines(
     aid = (asset_id or "").lower()
     asset_chs = sorted(
         (c for c in payload if aid and aid in c.lower()),
-        key=_maxz, reverse=True,
+        key=_maxz,
+        reverse=True,
     )[:top_n]
     lines: list[str] = []
     for ch in asset_chs:
         f = payload[ch]
         flag = " ANOMALOUS" if f.get("is_anomalous") else ""
         mean_z = float(f.get("mean_z", 0.0) or 0.0)
-        lines.append(
-            f"[asset] {ch}: max_z={_maxz(ch):.2f} mean_z={mean_z:.2f}{flag}"
-        )
+        lines.append(f"[asset] {ch}: max_z={_maxz(ch):.2f} mean_z={mean_z:.2f}{flag}")
     for ch in sorted(payload, key=_maxz, reverse=True)[:top_n]:
         if ch in asset_chs:
             continue
@@ -282,14 +284,14 @@ def _route_narrative(
     if router is None:
         return ""
     decision = router.resolve(task_label)
-    evidence.append(
-        f"router:{task_label}->{decision.tier} (model={decision.model_id})"
-    )
+    evidence.append(f"router:{task_label}->{decision.tier} (model={decision.model_id})")
     return decision.model_id
 
 
 async def _gemma_complete(
-    llm_client: Any | None, prompt: str, max_tokens: int = 240,
+    llm_client: Any | None,
+    prompt: str,
+    max_tokens: int = 240,
 ) -> str:
     """Call the local Gemma model with a pre-built prompt.
 
@@ -366,20 +368,26 @@ class ArchitectAgent:
 
         if self._site is None and self._cmms_repo is None:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_DEGRADED,
+                agent_name=self.name,
+                verdict=VERDICT_DEGRADED,
                 summary="topology data unavailable — no site_model or CMMS",
-                reasoning=["neither site_model nor cmms_repo injected; "
-                           "Architect cannot reason about redundancy."],
+                reasoning=[
+                    "neither site_model nor cmms_repo injected; "
+                    "Architect cannot reason about redundancy."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
 
         if not ctx.asset_id:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_APPROVE,
+                agent_name=self.name,
+                verdict=VERDICT_APPROVE,
                 summary="No asset specified — no topology impact",
-                reasoning=["query does not reference a specific asset; "
-                           "Architect has no redundancy to evaluate."],
+                reasoning=[
+                    "query does not reference a specific asset; "
+                    "Architect has no redundancy to evaluate."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
@@ -475,29 +483,33 @@ class ArchitectAgent:
         llm_narrative = ""
         if self._llm_client is not None:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
-                evidence.append(
-                    f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)"
-                )
+                evidence.append(f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)")
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, comp_type, path, pillar, criticality,
+                ctx,
+                verdict,
+                comp_type,
+                path,
+                pillar,
+                criticality,
                 kalman_lines,
             )
             if llm_narrative:
                 evidence.append("gemma:architect_narrative")
                 reasoning.append(f"Gemma narrative: {llm_narrative}")
 
-        summary = (
-            f"Path {path} {pillar} ({criticality}) — "
-            f"{verdict.replace('_', ' ')}"
-        )
+        summary = f"Path {path} {pillar} ({criticality}) — " f"{verdict.replace('_', ' ')}"
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict,
-            summary=summary, reasoning=reasoning,
-            evidence_refs=evidence, decision_time_ms=_ms_since(t0),
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
             llm_narrative=llm_narrative,
         )
 
@@ -542,7 +554,8 @@ class ArchitectAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 (Deterministic Sandbox)",
         )
@@ -605,9 +618,18 @@ class SafetyOfficerAgent:
                 )
                 if requires_loto and not linked_mop:
                     return await self._finalize(
-                        ctx, t0, VERDICT_HARD_STOP,
+                        ctx,
+                        t0,
+                        VERDICT_HARD_STOP,
                         "LOTO required but no MOP linked — VETO",
-                        [*reasoning, "ADR-006 Deterministic Sandbox: requires_loto=true " "without a linked_mop_id is non-compliant; the WO " "cannot be approved until a MOP is attached and " "validated by the LOTO Auditor.", "Standard reference: CSA Z462-24 §4.2 + NFPA 70E §130."],
+                        [
+                            *reasoning,
+                            "ADR-006 Deterministic Sandbox: requires_loto=true "
+                            "without a linked_mop_id is non-compliant; the WO "
+                            "cannot be approved until a MOP is attached and "
+                            "validated by the LOTO Auditor.",
+                            "Standard reference: CSA Z462-24 §4.2 + NFPA 70E §130.",
+                        ],
                         evidence,
                     )
             except Exception as e:
@@ -629,9 +651,16 @@ class SafetyOfficerAgent:
                     )
                     if not ctx.procedure_id:
                         return await self._finalize(
-                            ctx, t0, VERDICT_HARD_STOP,
+                            ctx,
+                            t0,
+                            VERDICT_HARD_STOP,
                             "Capacitor-class asset with no procedure — VETO",
-                            [*reasoning, "No procedure_id supplied. CSA Z462 requires " "an approved MOP referencing capacitor discharge " "before any work on this class of asset."],
+                            [
+                                *reasoning,
+                                "No procedure_id supplied. CSA Z462 requires "
+                                "an approved MOP referencing capacitor discharge "
+                                "before any work on this class of asset.",
+                            ],
                             evidence,
                         )
                 if voltage:
@@ -645,18 +674,29 @@ class SafetyOfficerAgent:
         # If we made it here, no veto fired. Default conservative.
         if ctx.work_order_id or ctx.procedure_id or ctx.asset_id:
             return await self._finalize(
-                ctx, t0, VERDICT_CAUTION,
+                ctx,
+                t0,
+                VERDICT_CAUTION,
                 "LOTO-eligible context — CET sign-off mandatory",
-                [*reasoning, "No HARD_STOP triggers fired, but all energized work " "requires CET signature per ADR-006. Safety Officer " "never auto-approves."],
+                [
+                    *reasoning,
+                    "No HARD_STOP triggers fired, but all energized work "
+                    "requires CET signature per ADR-006. Safety Officer "
+                    "never auto-approves.",
+                ],
                 evidence,
             )
 
         # No specific subject — generic advisory
         return await self._finalize(
-            ctx, t0, VERDICT_APPROVE,
+            ctx,
+            t0,
+            VERDICT_APPROVE,
             "No safety-critical context in query",
-            ["Query has no asset/procedure/WO subject; "
-             "Safety Officer has no scope to evaluate."],
+            [
+                "Query has no asset/procedure/WO subject; "
+                "Safety Officer has no scope to evaluate."
+            ],
             evidence,
         )
 
@@ -680,21 +720,29 @@ class SafetyOfficerAgent:
         llm_narrative = ""
         if self._llm_client is not None:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
                 evidence = [*evidence, f"hermes:kalman_z ({len(kalman_lines)} ch)"]
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, summary, kalman_lines,
+                ctx,
+                verdict,
+                summary,
+                kalman_lines,
             )
             if llm_narrative:
                 evidence = [*evidence, "gemma:safety_officer_narrative"]
                 reasoning = [*reasoning, f"Gemma narrative: {llm_narrative}"]
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict, summary=summary,
-            reasoning=reasoning, evidence_refs=evidence,
-            decision_time_ms=_ms_since(t0), llm_narrative=llm_narrative,
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
+            llm_narrative=llm_narrative,
         )
 
     async def _synthesize_narrative(
@@ -730,7 +778,8 @@ class SafetyOfficerAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 + S-DET-02 (Safety Officer sole vetoer)",
         )
@@ -757,9 +806,9 @@ class DiagnosticianAgent:
     name = "Diagnostician"
     task_label = TASK_DIAGNOSIS  # H21 routing key
 
-    RECURRENCE_THRESHOLD = 3   # WOs in trailing 18 months
+    RECURRENCE_THRESHOLD = 3  # WOs in trailing 18 months
     OPEN_BACKLOG_THRESHOLD = 2
-    KALMAN_TOP_N = 4           # channels surfaced into the Gemma prompt
+    KALMAN_TOP_N = 4  # channels surfaced into the Gemma prompt
 
     def __init__(
         self,
@@ -784,20 +833,25 @@ class DiagnosticianAgent:
 
         if not ctx.asset_id:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_APPROVE,
+                agent_name=self.name,
+                verdict=VERDICT_APPROVE,
                 summary="No asset specified — no history to inspect",
-                reasoning=["Diagnostician requires asset_id to query "
-                           "WO history and recurrence patterns."],
+                reasoning=[
+                    "Diagnostician requires asset_id to query "
+                    "WO history and recurrence patterns."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
 
         if self._cmms_repo is None:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_DEGRADED,
+                agent_name=self.name,
+                verdict=VERDICT_DEGRADED,
                 summary="cmms_repo unavailable — recurrence check skipped",
-                reasoning=["CMMS repository was not injected; "
-                           "Diagnostician cannot inspect WO history."],
+                reasoning=[
+                    "CMMS repository was not injected; " "Diagnostician cannot inspect WO history."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
@@ -807,14 +861,17 @@ class DiagnosticianAgent:
         total_wo = completed_wo = open_wo = 0
         try:
             history = await self._cmms_repo.list_work_orders_async(
-                asset_id=ctx.asset_id, limit=50,
+                asset_id=ctx.asset_id,
+                limit=50,
             )
             evidence.append(f"cmms:WO_history:{ctx.asset_id} ({len(history)} rows)")
-            completed = [w for w in history
-                         if getattr(w, "status", "") == "completed"]
-            open_now = [w for w in history
-                        if getattr(w, "status", "") in
-                        ("pending_approval", "approved", "scheduled", "in_progress")]
+            completed = [w for w in history if getattr(w, "status", "") == "completed"]
+            open_now = [
+                w
+                for w in history
+                if getattr(w, "status", "")
+                in ("pending_approval", "approved", "scheduled", "in_progress")
+            ]
             total_wo, completed_wo, open_wo = len(history), len(completed), len(open_now)
             reasoning.append(
                 f"WO history for {ctx.asset_id}: {len(history)} total, "
@@ -841,9 +898,14 @@ class DiagnosticianAgent:
         if self._rag is not None:
             try:
                 # Lightweight: just check if the asset has tier-1/2 hits
-                results = self._rag.query(
-                    query=f"{ctx.asset_id} maintenance procedure", k=3,
-                ) if hasattr(self._rag, "query") else None
+                results = (
+                    self._rag.query(
+                        query=f"{ctx.asset_id} maintenance procedure",
+                        k=3,
+                    )
+                    if hasattr(self._rag, "query")
+                    else None
+                )
                 if results:
                     n_hits = len(results) if isinstance(results, list) else 0
                     evidence.append(f"rag:corpus_hits:{ctx.asset_id} ({n_hits})")
@@ -859,18 +921,18 @@ class DiagnosticianAgent:
         llm_narrative = ""
         if self._llm_client is not None and verdict != VERDICT_DEGRADED:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
-                evidence.append(
-                    f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)"
-                )
-            history_line = (
-                f"{total_wo} total, {completed_wo} completed, {open_wo} open"
-            )
+                evidence.append(f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)")
+            history_line = f"{total_wo} total, {completed_wo} completed, {open_wo} open"
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, history_line, kalman_lines,
+                ctx,
+                verdict,
+                history_line,
+                kalman_lines,
             )
             if llm_narrative:
                 evidence.append("gemma:diagnostician_narrative")
@@ -882,9 +944,12 @@ class DiagnosticianAgent:
             else "No recurrence pattern in history"
         )
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict,
-            summary=summary, reasoning=reasoning,
-            evidence_refs=evidence, decision_time_ms=_ms_since(t0),
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
             llm_narrative=llm_narrative,
         )
 
@@ -919,7 +984,8 @@ class DiagnosticianAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 (Deterministic Sandbox)",
         )
@@ -930,22 +996,22 @@ class DiagnosticianAgent:
 # Cost heuristics are illustrative for V9 façade — V10 will use vendor
 # quotes from the asset registry. CapEx threshold per asset_type:
 COST_HEURISTICS_USD = {
-    "ups":            {"opex_repair": 8500,  "capex_replace": 250000},
-    "chiller":        {"opex_repair": 12000, "capex_replace": 480000},
-    "cdu":            {"opex_repair": 3500,  "capex_replace": 65000},
-    "pump":           {"opex_repair": 1500,  "capex_replace": 18000},
-    "genset":         {"opex_repair": 6500,  "capex_replace": 320000},
-    "transformer":    {"opex_repair": 9000,  "capex_replace": 180000},
-    "switchgear":     {"opex_repair": 7500,  "capex_replace": 220000},
-    "ats":            {"opex_repair": 5500,  "capex_replace": 95000},
-    "rpp":            {"opex_repair": 3200,  "capex_replace": 42000},
-    "busway":         {"opex_repair": 2800,  "capex_replace": 38000},
-    "cooling_tower":  {"opex_repair": 6500,  "capex_replace": 145000},
+    "ups": {"opex_repair": 8500, "capex_replace": 250000},
+    "chiller": {"opex_repair": 12000, "capex_replace": 480000},
+    "cdu": {"opex_repair": 3500, "capex_replace": 65000},
+    "pump": {"opex_repair": 1500, "capex_replace": 18000},
+    "genset": {"opex_repair": 6500, "capex_replace": 320000},
+    "transformer": {"opex_repair": 9000, "capex_replace": 180000},
+    "switchgear": {"opex_repair": 7500, "capex_replace": 220000},
+    "ats": {"opex_repair": 5500, "capex_replace": 95000},
+    "rpp": {"opex_repair": 3200, "capex_replace": 42000},
+    "busway": {"opex_repair": 2800, "capex_replace": 38000},
+    "cooling_tower": {"opex_repair": 6500, "capex_replace": 145000},
     "cooling_tower_field": {"opex_repair": 6500, "capex_replace": 145000},
-    "fuel_tank":      {"opex_repair": 2200,  "capex_replace": 28000},
-    "bms_panel":      {"opex_repair": 1800,  "capex_replace": 22000},
+    "fuel_tank": {"opex_repair": 2200, "capex_replace": 28000},
+    "bms_panel": {"opex_repair": 1800, "capex_replace": 22000},
     "utility_intake": {"opex_repair": 11000, "capex_replace": 380000},
-    "it_rack":        {"opex_repair": 950,   "capex_replace": 12500},
+    "it_rack": {"opex_repair": 950, "capex_replace": 12500},
 }
 DEFAULT_COSTS = {"opex_repair": 2500, "capex_replace": 25000}
 
@@ -969,7 +1035,7 @@ class AnalystAgent:
 
     name = "Analyst"
     task_label = TASK_FINANCIAL  # H21 routing key
-    REPLACE_THRESHOLD_COUNT = 3   # 3+ completed WOs in lookback -> consider replace
+    REPLACE_THRESHOLD_COUNT = 3  # 3+ completed WOs in lookback -> consider replace
 
     def __init__(
         self,
@@ -994,10 +1060,10 @@ class AnalystAgent:
 
         if not ctx.asset_id:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_APPROVE,
+                agent_name=self.name,
+                verdict=VERDICT_APPROVE,
                 summary="No asset specified — no cost framing",
-                reasoning=["Analyst requires asset_id to compute "
-                           "CapEx vs OpEx framing."],
+                reasoning=["Analyst requires asset_id to compute " "CapEx vs OpEx framing."],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
@@ -1027,11 +1093,11 @@ class AnalystAgent:
         if self._cmms_repo is not None:
             try:
                 history = await self._cmms_repo.list_work_orders_async(
-                    asset_id=ctx.asset_id, limit=50,
+                    asset_id=ctx.asset_id,
+                    limit=50,
                 )
                 evidence.append(f"cmms:WO_history:{ctx.asset_id}")
-                completed = [w for w in history
-                             if getattr(w, "status", "") == "completed"]
+                completed = [w for w in history if getattr(w, "status", "") == "completed"]
                 completed_count = len(completed)
                 if len(completed) >= self.REPLACE_THRESHOLD_COUNT:
                     cumulative_opex = len(completed) * opex
@@ -1045,9 +1111,7 @@ class AnalystAgent:
                     )
                     if breakeven_pct >= 40:
                         verdict = VERDICT_CAUTION
-                        reasoning.append(
-                            "Recommend escalating to capital planning review."
-                        )
+                        reasoning.append("Recommend escalating to capital planning review.")
                 else:
                     reasoning.append(
                         f"{len(completed)} prior repair(s) — repair-and-monitor "
@@ -1062,30 +1126,35 @@ class AnalystAgent:
         llm_narrative = ""
         if self._llm_client is not None:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
-                evidence.append(
-                    f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)"
-                )
+                evidence.append(f"hermes:kalman_z:{ctx.asset_id} ({len(kalman_lines)} ch)")
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, asset_type, opex, capex, completed_count,
+                ctx,
+                verdict,
+                asset_type,
+                opex,
+                capex,
+                completed_count,
                 kalman_lines,
             )
             if llm_narrative:
                 evidence.append("gemma:analyst_narrative")
                 reasoning.append(f"Gemma narrative: {llm_narrative}")
 
-        summary = (
-            f"OpEx ${opex:,} vs CapEx ${capex:,} — "
-            + ("escalate to CapEx review" if verdict == VERDICT_CAUTION
-               else "OpEx repair correct")
+        summary = f"OpEx ${opex:,} vs CapEx ${capex:,} — " + (
+            "escalate to CapEx review" if verdict == VERDICT_CAUTION else "OpEx repair correct"
         )
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict,
-            summary=summary, reasoning=reasoning,
-            evidence_refs=evidence, decision_time_ms=_ms_since(t0),
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
             llm_narrative=llm_narrative,
         )
 
@@ -1128,7 +1197,8 @@ class AnalystAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 (Deterministic Sandbox)",
         )
@@ -1174,8 +1244,8 @@ class CapacityPlannerAgent:
     name = "Capacity Planner"
     task_label = TASK_CAPACITY  # H21 routing key
 
-    CAPACITY_WARN_PCT = 85.0     # entering planning-review band
-    CAPACITY_CRIT_PCT = 95.0     # cannot safely add load
+    CAPACITY_WARN_PCT = 85.0  # entering planning-review band
+    CAPACITY_CRIT_PCT = 95.0  # cannot safely add load
 
     # Path C2 Phase 1 deployed capacity (Buildings A/B).
     # 118 NVIDIA GB200 NVL72 racks at 142 kW each = 16 756 kW.
@@ -1183,7 +1253,7 @@ class CapacityPlannerAgent:
     # at 200 kW each = 50 000 kW (800 VDC unipolar TN-S downstream —
     # NOT trifásico per S-VOCAB-01). This constant tracks ONLY Phase 1
     # deployed capacity; Phase 2 wiring belongs in a later revision.
-    PHASE1_DESIGN_KW = 118 * 142   # 16 756 kW
+    PHASE1_DESIGN_KW = 118 * 142  # 16 756 kW
 
     def __init__(
         self,
@@ -1208,10 +1278,13 @@ class CapacityPlannerAgent:
 
         if self._site is None and self._cmms_repo is None:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_DEGRADED,
+                agent_name=self.name,
+                verdict=VERDICT_DEGRADED,
                 summary="capacity data unavailable — no site_model or CMMS",
-                reasoning=["neither site_model nor cmms_repo injected; "
-                           "Capacity Planner cannot reason about headroom."],
+                reasoning=[
+                    "neither site_model nor cmms_repo injected; "
+                    "Capacity Planner cannot reason about headroom."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
@@ -1219,18 +1292,15 @@ class CapacityPlannerAgent:
         # Read installed rack count + cumulative rated kW from CMMS.
         installed_racks = 0
         installed_kw = 0.0
-        if (self._cmms_repo is not None
-                and hasattr(self._cmms_repo, "list_assets_async")):
+        if self._cmms_repo is not None and hasattr(self._cmms_repo, "list_assets_async"):
             try:
                 assets = await self._cmms_repo.list_assets_async()
                 rack_assets = [
-                    a for a in assets
-                    if getattr(a, "asset_type", "") in ("it_rack", "rack")
+                    a for a in assets if getattr(a, "asset_type", "") in ("it_rack", "rack")
                 ]
                 installed_racks = len(rack_assets)
                 installed_kw = sum(
-                    float(getattr(a, "rated_kw", 142.0) or 142.0)
-                    for a in rack_assets
+                    float(getattr(a, "rated_kw", 142.0) or 142.0) for a in rack_assets
                 )
                 evidence.append(f"cmms:assets:rack ({installed_racks})")
             except Exception as e:
@@ -1270,21 +1340,15 @@ class CapacityPlannerAgent:
                 meta = getattr(comp, "metadata", {}) or {}
                 rated_kw = meta.get("rated_kw") or meta.get("kw")
                 if rated_kw and comp_type in ("it_rack", "rack"):
-                    proposed_util = (
-                        (installed_kw + float(rated_kw)) / design_kw * 100.0
-                    )
+                    proposed_util = (installed_kw + float(rated_kw)) / design_kw * 100.0
                     reasoning.append(
                         f"Adding {ctx.asset_id} ({rated_kw} kW) would move "
                         f"site to {proposed_util:.1f}% utilisation."
                     )
-                    if (proposed_util >= self.CAPACITY_CRIT_PCT
-                            and verdict != VERDICT_HARD_STOP):
+                    if proposed_util >= self.CAPACITY_CRIT_PCT and verdict != VERDICT_HARD_STOP:
                         verdict = VERDICT_HARD_STOP
-                        reasoning.append(
-                            "This addition crosses the critical threshold."
-                        )
-                    elif (proposed_util >= self.CAPACITY_WARN_PCT
-                          and verdict == VERDICT_APPROVE):
+                        reasoning.append("This addition crosses the critical threshold.")
+                    elif proposed_util >= self.CAPACITY_WARN_PCT and verdict == VERDICT_APPROVE:
                         verdict = VERDICT_CAUTION
                 evidence.append(f"site_model:{ctx.asset_id}")
             except Exception as e:
@@ -1296,13 +1360,18 @@ class CapacityPlannerAgent:
         llm_narrative = ""
         if self._llm_client is not None and verdict != VERDICT_DEGRADED:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
                 evidence.append(f"hermes:kalman_z ({len(kalman_lines)} ch)")
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, util_pct, installed_racks, design_kw,
+                ctx,
+                verdict,
+                util_pct,
+                installed_racks,
+                design_kw,
                 kalman_lines,
             )
             if llm_narrative:
@@ -1317,9 +1386,12 @@ class CapacityPlannerAgent:
             tail = "headroom available"
         summary = f"Site IT load {util_pct:.0f}% — {tail}"
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict,
-            summary=summary, reasoning=reasoning,
-            evidence_refs=evidence, decision_time_ms=_ms_since(t0),
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
             llm_narrative=llm_narrative,
         )
 
@@ -1360,7 +1432,8 @@ class CapacityPlannerAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 (Deterministic Sandbox)",
         )
@@ -1437,10 +1510,13 @@ class CarbonGridAgent:
 
         if self._grid_provider is None:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_DEGRADED,
+                agent_name=self.name,
+                verdict=VERDICT_DEGRADED,
                 summary="grid intensity unavailable — no provider",
-                reasoning=["grid_provider not injected; Carbon/Grid "
-                           "agent cannot reason about carbon dispatch."],
+                reasoning=[
+                    "grid_provider not injected; Carbon/Grid "
+                    "agent cannot reason about carbon dispatch."
+                ],
                 evidence_refs=[],
                 decision_time_ms=_ms_since(t0),
             )
@@ -1449,7 +1525,8 @@ class CarbonGridAgent:
             state = self._grid_provider()
         except Exception as e:
             return AgentVerdict(
-                agent_name=self.name, verdict=VERDICT_DEGRADED,
+                agent_name=self.name,
+                verdict=VERDICT_DEGRADED,
                 summary=f"grid provider failed: {type(e).__name__}",
                 reasoning=[f"grid_provider raised: {type(e).__name__}: {e}"],
                 evidence_refs=[],
@@ -1460,12 +1537,9 @@ class CarbonGridAgent:
         tou = str(getattr(state, "tou_band", "unknown") or "unknown")
         on_peak = bool(getattr(state, "is_peak_demand", False))
         price = float(getattr(state, "tou_price_cents_per_kwh", 0.0) or 0.0)
-        evidence.append(
-            f"grid:ieso:carbon={carbon:.0f}g/kWh:tou={tou}"
-        )
+        evidence.append(f"grid:ieso:carbon={carbon:.0f}g/kWh:tou={tou}")
         reasoning.append(
-            f"Ontario grid: {carbon:.0f} gCO2/kWh, {tou} TOU at "
-            f"{price:.1f} ¢/kWh."
+            f"Ontario grid: {carbon:.0f} gCO2/kWh, {tou} TOU at " f"{price:.1f} ¢/kWh."
         )
 
         verdict = VERDICT_APPROVE
@@ -1502,13 +1576,19 @@ class CarbonGridAgent:
         llm_narrative = ""
         if self._llm_client is not None and verdict != VERDICT_DEGRADED:
             kalman_lines = await _collect_kalman_lines(
-                self._telemetry_provider, ctx.asset_id,
+                self._telemetry_provider,
+                ctx.asset_id,
             )
             if kalman_lines:
                 evidence.append(f"hermes:kalman_z ({len(kalman_lines)} ch)")
             _route_narrative(self._model_router, self.task_label, evidence)
             llm_narrative = await self._synthesize_narrative(
-                ctx, verdict, carbon, tou, price, kalman_lines,
+                ctx,
+                verdict,
+                carbon,
+                tou,
+                price,
+                kalman_lines,
             )
             if llm_narrative:
                 evidence.append("gemma:carbon_grid_narrative")
@@ -1520,13 +1600,14 @@ class CarbonGridAgent:
             tail = "scheduling review"
         else:
             tail = "favourable window"
-        summary = (
-            f"Grid {carbon:.0f} gCO2/kWh, {tou} — {tail}"
-        )
+        summary = f"Grid {carbon:.0f} gCO2/kWh, {tou} — {tail}"
         return AgentVerdict(
-            agent_name=self.name, verdict=verdict,
-            summary=summary, reasoning=reasoning,
-            evidence_refs=evidence, decision_time_ms=_ms_since(t0),
+            agent_name=self.name,
+            verdict=verdict,
+            summary=summary,
+            reasoning=reasoning,
+            evidence_refs=evidence,
+            decision_time_ms=_ms_since(t0),
             llm_narrative=llm_narrative,
         )
 
@@ -1568,7 +1649,8 @@ class CarbonGridAgent:
             f"{kalman_block}\n"
         )
         prompt = hermetic_prompt(
-            self.name, body,
+            self.name,
+            body,
             deterministic_decision=verdict,
             decision_authority="ADR-006 + S-DET-02 (no VETO authority)",
         )
@@ -1598,47 +1680,65 @@ class MultiAgentOrchestrator:
         # Harness #21 (Model Routing): each agent's narrative-synthesis
         # path stamps the routing decision into evidence_refs.
         self._model_router = model_router
-        self._architect    = ArchitectAgent(
-            site_model, graphrag, cmms_repo=cmms_repo,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+        self._architect = ArchitectAgent(
+            site_model,
+            graphrag,
+            cmms_repo=cmms_repo,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
-        self._safety       = SafetyOfficerAgent(
-            site_model, cmms_repo,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+        self._safety = SafetyOfficerAgent(
+            site_model,
+            cmms_repo,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
         self._diagnostician = DiagnosticianAgent(
-            cmms_repo, rag_service,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+            cmms_repo,
+            rag_service,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
-        self._analyst      = AnalystAgent(
-            site_model, cmms_repo,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+        self._analyst = AnalystAgent(
+            site_model,
+            cmms_repo,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
         # Epic 3 Batch 3.A — Capacity Planner: forward-looking IT-load
         # + cooling-headroom perspective (complements Analyst's
         # retrospective cost framing).
-        self._capacity     = CapacityPlannerAgent(
-            site_model, cmms_repo,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+        self._capacity = CapacityPlannerAgent(
+            site_model,
+            cmms_repo,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
         # Epic 3 Batch 3.C — Carbon/Grid: Ontario IESO carbon-intensity
         # + Time-of-Use perspective. Has NO veto authority (Safety
         # Officer remains the sole vetoer per S-DET-02 / ADR-006).
-        self._carbon       = CarbonGridAgent(
+        self._carbon = CarbonGridAgent(
             grid_provider=grid_provider,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             model_router=model_router,
         )
 
     @property
     def agents(self) -> list[Any]:
-        return [self._architect, self._safety, self._diagnostician,
-                self._analyst, self._capacity, self._carbon]
+        return [
+            self._architect,
+            self._safety,
+            self._diagnostician,
+            self._analyst,
+            self._capacity,
+            self._carbon,
+        ]
 
     async def consult(self, ctx: ConsultContext) -> ConsensusResult:
         """Run all agents in parallel and aggregate.
@@ -1663,15 +1763,19 @@ class MultiAgentOrchestrator:
 
         verdicts: list[AgentVerdict] = []
         for agent, res in zip(self.agents, results, strict=False):
-            if isinstance(res, Exception):
+            # gather(return_exceptions=True) yields BaseException instances.
+            if isinstance(res, BaseException):
                 log.warning("[multi_agent] %s crashed: %s", agent.name, res)
-                verdicts.append(AgentVerdict(
-                    agent_name=agent.name, verdict=VERDICT_DEGRADED,
-                    summary=f"{agent.name} crashed during evaluation",
-                    reasoning=[f"unhandled exception: {type(res).__name__}: {res}"],
-                    evidence_refs=[],
-                    decision_time_ms=0,
-                ))
+                verdicts.append(
+                    AgentVerdict(
+                        agent_name=agent.name,
+                        verdict=VERDICT_DEGRADED,
+                        summary=f"{agent.name} crashed during evaluation",
+                        reasoning=[f"unhandled exception: {type(res).__name__}: {res}"],
+                        evidence_refs=[],
+                        decision_time_ms=0,
+                    )
+                )
             else:
                 verdicts.append(res)
 
@@ -1695,9 +1799,7 @@ class MultiAgentOrchestrator:
             try:
                 self._state_store.persist(ctx, result)
             except Exception as exc:
-                log.warning(
-                    "[multi_agent] state_store.persist failed: %s", exc
-                )
+                log.warning("[multi_agent] state_store.persist failed: %s", exc)
         return result
 
     @staticmethod
@@ -1705,32 +1807,40 @@ class MultiAgentOrchestrator:
         verdicts: list[AgentVerdict],
     ) -> tuple[str, bool, str]:
         """Deterministic rule:
-          1. Safety Officer hard_stop -> hard_stop (VETO).
-          2. Any agent hard_stop -> hard_stop.
-          3. Any agent caution -> caution.
-          4. Else approve.
+        1. Safety Officer hard_stop -> hard_stop (VETO).
+        2. Any agent hard_stop -> hard_stop.
+        3. Any agent caution -> caution.
+        4. Else approve.
         """
         by_name = {v.agent_name: v for v in verdicts}
         safety = by_name.get(SafetyOfficerAgent.name)
         if safety and safety.verdict == VERDICT_HARD_STOP:
-            return VERDICT_HARD_STOP, True, (
-                f"Safety Officer VETO: {safety.summary}. "
-                f"Per ADR-006, this outranks all other agents."
+            return (
+                VERDICT_HARD_STOP,
+                True,
+                (
+                    f"Safety Officer VETO: {safety.summary}. "
+                    f"Per ADR-006, this outranks all other agents."
+                ),
             )
         for v in verdicts:
             if v.verdict == VERDICT_HARD_STOP:
-                return VERDICT_HARD_STOP, False, (
-                    f"{v.agent_name} flagged hard_stop: {v.summary}."
-                )
+                return VERDICT_HARD_STOP, False, (f"{v.agent_name} flagged hard_stop: {v.summary}.")
         cautions = [v for v in verdicts if v.verdict == VERDICT_CAUTION]
         if cautions:
             names = ", ".join(v.agent_name for v in cautions)
-            return VERDICT_CAUTION, False, (
-                f"Caution from {names}. Operator should review before approving."
+            return (
+                VERDICT_CAUTION,
+                False,
+                (f"Caution from {names}. Operator should review before approving."),
             )
-        return VERDICT_APPROVE, False, (
-            "All agents converge on approve; no blockers detected. "
-            "CET signature still required per ADR-006."
+        return (
+            VERDICT_APPROVE,
+            False,
+            (
+                "All agents converge on approve; no blockers detected. "
+                "CET signature still required per ADR-006."
+            ),
         )
 
 
@@ -1752,9 +1862,12 @@ def get_orchestrator(
     global _orchestrator
     if _orchestrator is None:
         _orchestrator = MultiAgentOrchestrator(
-            site_model=site_model, graphrag=graphrag,
-            cmms_repo=cmms_repo, rag_service=rag_service,
-            llm_client=llm_client, telemetry_provider=telemetry_provider,
+            site_model=site_model,
+            graphrag=graphrag,
+            cmms_repo=cmms_repo,
+            rag_service=rag_service,
+            llm_client=llm_client,
+            telemetry_provider=telemetry_provider,
             grid_provider=grid_provider,
             state_store=state_store,
             model_router=model_router,
@@ -1763,9 +1876,12 @@ def get_orchestrator(
             "[multi_agent] orchestrator initialized "
             "(site=%s, graphrag=%s, cmms=%s, rag=%s, grid=%s, store=%s, "
             "router=%s)",
-            site_model is not None, graphrag is not None,
-            cmms_repo is not None, rag_service is not None,
-            grid_provider is not None, state_store is not None,
+            site_model is not None,
+            graphrag is not None,
+            cmms_repo is not None,
+            rag_service is not None,
+            grid_provider is not None,
+            state_store is not None,
             model_router is not None,
         )
     return _orchestrator

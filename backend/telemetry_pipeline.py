@@ -59,13 +59,15 @@ ANOMALY_WINDOW_SECONDS = 3600  # 60 minutes
 # Kalman z-score flags one of these channels as anomalous, compute()
 # sets the per-channel `escalation_required` flag so the predictive WO
 # trigger routes the work order to the Level V/VI queue (not Level IV).
-CRITICAL_ESCALATION_METRICS: frozenset = frozenset({
-    "genset_phase_angle_deg",
-    "genset_freq_hz",
-    "genset_breaker_status",
-    "cdu_flow_lpm",
-    "cdu_filter_dp_kpa",
-})
+CRITICAL_ESCALATION_METRICS: frozenset = frozenset(
+    {
+        "genset_phase_angle_deg",
+        "genset_freq_hz",
+        "genset_breaker_status",
+        "cdu_flow_lpm",
+        "cdu_filter_dp_kpa",
+    }
+)
 
 
 def requires_escalation(channel_id: str) -> bool:
@@ -76,6 +78,7 @@ def requires_escalation(channel_id: str) -> bool:
     """
     metric = channel_id.split(":", 1)[-1] if ":" in channel_id else channel_id
     return metric in CRITICAL_ESCALATION_METRICS
+
 
 # Channel calibration is loaded from config/telemetry_channels.yml at
 # pipeline init. Hardcoded fallbacks below are used ONLY when the YAML
@@ -127,7 +130,9 @@ class TelemetryChannelConfig:
         defaults = data.get("defaults", {}) or {}
         channels = data.get("channels", {}) or {}
         if not isinstance(defaults, dict) or not isinstance(channels, dict):
-            log.error("[telemetry_pipeline] %s schema invalid (defaults/channels not mappings)", yaml_path)
+            log.error(
+                "[telemetry_pipeline] %s schema invalid (defaults/channels not mappings)", yaml_path
+            )
             return cls(defaults={}, channels={})
         log.info(
             "[telemetry_pipeline] loaded calibration: %d explicit channels, defaults=%s",
@@ -247,12 +252,12 @@ class TelemetryPipeline:
             F = self._config.get(metric, "F")
             first = float(samples[0])
             self._filter_state[ch_id] = {
-                "x_hat":        np.array([first], dtype=np.float64),
-                "P":            np.array([10.0 * R], dtype=np.float64),
-                "Q":            Q,
-                "R":            R,
-                "F":            F,
-                "H":            1.0,
+                "x_hat": np.array([first], dtype=np.float64),
+                "P": np.array([10.0 * R], dtype=np.float64),
+                "Q": Q,
+                "R": R,
+                "F": F,
+                "H": 1.0,
                 "last_emitted": np.array([first], dtype=np.float64),
             }
 

@@ -18,7 +18,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from backend.site_model import SiteModel
@@ -61,8 +60,7 @@ def test_cold_start_initializes_filter_state(pipeline, sim):
     window = sim.get_window(n_samples=5)
     payload = pipeline.compute(window)
     assert pipeline.channel_count == len(window), (
-        f"expected filter state for {len(window)} channels, "
-        f"got {pipeline.channel_count}"
+        f"expected filter state for {len(window)} channels, " f"got {pipeline.channel_count}"
     )
     assert set(payload.keys()) == set(window.keys())
 
@@ -72,8 +70,12 @@ def test_payload_shape_matches_frontend_contract(pipeline, sim):
     window = sim.get_window(n_samples=5)
     payload = pipeline.compute(window)
     expected_fields = {
-        "n_emissions", "max_z", "mean_z", "is_anomalous",
-        "last_emission", "escalation_required",
+        "n_emissions",
+        "max_z",
+        "mean_z",
+        "is_anomalous",
+        "last_emission",
+        "escalation_required",
     }
     for ch_id, fields in payload.items():
         assert set(fields.keys()) == expected_fields, (
@@ -99,8 +101,7 @@ def test_steady_state_no_widespread_anomalies(pipeline, sim):
     # Accept up to ~10% of channels in worst case (cyber_physical_tools'
     # cold-start P=10R takes ~5 ticks to converge, so still some noise).
     assert len(anomalous) < total * 0.20, (
-        f"too many anomalies in steady state: {len(anomalous)}/{total}; "
-        f"sample: {anomalous[:5]}"
+        f"too many anomalies in steady state: {len(anomalous)}/{total}; " f"sample: {anomalous[:5]}"
     )
 
 
@@ -194,9 +195,9 @@ def test_anomaly_counter_returns_unique_channels(pipeline, sim):
     target_chans = [c for c in chans if c.startswith(rack_id + ":")]
     # thermal_runaway affects 3 metrics on the rack: gpu_Tj, rack_inlet, dlc_return.
     # At least 1 must register as anomalous (gpu_Tj is the strongest signal).
-    assert len(target_chans) >= 1, (
-        f"target rack channels missing from anomaly log: full list = {chans}"
-    )
+    assert (
+        len(target_chans) >= 1
+    ), f"target rack channels missing from anomaly log: full list = {chans}"
     # Total log should be small (target + few baseline false positives)
     n = pipeline.count_anomalies_60min()
     assert 1 <= n <= 15, f"got {n} unique anomaly channels: {chans}"
@@ -207,8 +208,8 @@ def test_anomaly_log_trims_after_window(pipeline):
     # Manually inject old entries
     now = time.time()
     pipeline._anomaly_log = [
-        (now - 7200, "old_channel:metric"),    # 2h ago, should drop
-        (now - 60,   "recent_channel:metric"), # 1min ago, should stay
+        (now - 7200, "old_channel:metric"),  # 2h ago, should drop
+        (now - 60, "recent_channel:metric"),  # 1min ago, should stay
     ]
     n = pipeline.count_anomalies_60min()
     assert n == 1
