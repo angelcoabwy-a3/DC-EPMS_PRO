@@ -1,5 +1,14 @@
 {
- "available": false,
- "label": "DESIGN CONCEPT: simulated facility, rendered in Blender from the site plan",
- "note": "Written by scripts/cinematic/encode_web.py after a render (polish P4-C)."
+ "available": true,
+ "file": "/assets/video/campus_loop.mp4",
+ "poster": "/assets/video/campus_loop_poster.webp",
+ "bytes": 995051,
+ "seconds": 36.0,
+ "fps": 30,
+ "crf": 32,
+ "width": 960,
+ "engine": "eevee",
+ "blender": "Blender 5.3.0",
+ "rendered_utc": "2026-12-07T18:45Z",
+ "label": "DESIGN CONCEPT: simulated facility, rendered in Blender from the site plan"
 }
