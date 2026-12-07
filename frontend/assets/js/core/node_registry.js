@@ -101,7 +101,7 @@ const ENTRIES = [
     { id: 'gen_farm_d_b', label: 'GENERATOR FARM D-B · 13.8 kV', type: 'genset', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
     { id: 'mv_bus_d_b', label: '13.8 kV BUS SECTIONS D-B', type: 'parbus', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
     { id: 'stepup_d_b', label: 'STEP-UP 13.8→35 kV D-B', type: 'xfmr', phase: 2, chain: 'power', topo: null, graph: [], channels: [] },
-    { id: 'hall_d',   label: 'GB300 NVL144 · 250 RACKS @ 200 kW', type: 'hall', phase: 2, chain: 'it', topo: null, graph: [], channels: ['hall_d'] },
+    { id: 'hall_d',   label: 'GB300 NVL72 · 250 RACKS @ 200 kW', type: 'hall', phase: 2, chain: 'it', topo: null, graph: [], channels: ['hall_d'] },
 
     // ── Cooling chain (Phase 1) ──────────────────────────────────
     { id: 'cooling_tower', label: 'COOLING TOWER',   type: 'tower',   phase: 1, chain: 'cooling', topo: 'cooling_tower', graph: ['cooling_tower_field_a', 'cooling_tower_field_b'], channels: ['cooling_tower', 'ct_'] },

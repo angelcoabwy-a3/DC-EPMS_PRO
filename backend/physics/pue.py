@@ -21,7 +21,7 @@ Phase 1 (deployed):
   - target PUE 1.30, warn at 1.45, crit at 1.60
 
 Phase 2 (Q2 2026 target — design-only today):
-  - 250 GB300 NVL144 racks @ 200 kW = 50 MW IT
+  - 250 GB300 NVL72 racks @ 200 kW provisioned = 50 MW IT
   - 800 VDC unipolar TN-S, MV rectifier + BESS
   - target PUE 1.15, warn at 1.25, crit at 1.40
 
@@ -50,6 +50,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class PUEBreakdown:
     """Subsystem load split (kW)."""
+
     it_load_kw: float = 0.0
     cooling_kw: float = 0.0
     electrical_losses_kw: float = 0.0
@@ -57,14 +58,14 @@ class PUEBreakdown:
 
     @property
     def total_facility_kw(self) -> float:
-        return (self.it_load_kw + self.cooling_kw
-                + self.electrical_losses_kw + self.lighting_aux_kw)
+        return self.it_load_kw + self.cooling_kw + self.electrical_losses_kw + self.lighting_aux_kw
 
 
 @dataclass
 class PUESnapshot:
     """A single phase's PUE evaluation at a moment in time."""
-    phase: str                 # "phase_1" | "phase_2"
+
+    phase: str  # "phase_1" | "phase_2"
     description: str
     voltage_class: str
     rack_count: int
@@ -74,13 +75,13 @@ class PUESnapshot:
     target_pue: float
     warn_threshold: float
     crit_threshold: float
-    state: str                 # "good" | "warn" | "crit" | "design"
+    state: str  # "good" | "warn" | "crit" | "design"
 
     breakdown: PUEBreakdown
     first_law_residual_pct: float
-    first_law_state: str       # "audit_grade" | "acceptable" | "instrumentation_drift"
+    first_law_state: str  # "audit_grade" | "acceptable" | "instrumentation_drift"
 
-    is_design_target: bool     # Phase 2 today is design-only (no live load)
+    is_design_target: bool  # Phase 2 today is design-only (no live load)
     timestamp_iso: str
 
     def to_dict(self) -> dict[str, Any]:
@@ -119,11 +120,13 @@ class PUEConfig:
     def phase(self, name: str) -> dict[str, Any]:
         if name not in ("phase_1", "phase_2"):
             raise ValueError(f"unknown phase '{name}'")
-        return self._data[name]
+        section: dict[str, Any] = self._data[name]
+        return section
 
     @property
     def first_law_thresholds(self) -> dict[str, float]:
-        return self._data["first_law_cross_check"]
+        thresholds: dict[str, float] = self._data["first_law_cross_check"]
+        return thresholds
 
     @property
     def demo_noise(self) -> dict[str, Any]:
@@ -147,9 +150,9 @@ def classify_first_law(residual_pct: float, cfg: dict[str, float]) -> str:
 
 
 # ─── State classification ──────────────────────────────────────────────
-def classify_pue_state(pue: float, target: float,
-                        warn: float, crit: float,
-                        is_design_target: bool = False) -> str:
+def classify_pue_state(
+    pue: float, target: float, warn: float, crit: float, is_design_target: bool = False
+) -> str:
     if is_design_target:
         return "design"
     if pue >= crit:
@@ -160,8 +163,7 @@ def classify_pue_state(pue: float, target: float,
 
 
 # ─── Demo-noise envelope ───────────────────────────────────────────────
-def _demo_noise_offset(amplitude: float, period_seconds: float,
-                        seed_offset: float = 0.0) -> float:
+def _demo_noise_offset(amplitude: float, period_seconds: float, seed_offset: float = 0.0) -> float:
     """Deterministic sinusoidal offset based on wall clock.
 
     Returns a value in [-amplitude, +amplitude]. The same input second
@@ -217,7 +219,8 @@ def compute_pue_for_phase(
     if overhead_frac >= 1.0:
         raise ValueError(
             f"phase {phase_name} overhead fractions sum to {overhead_frac:.2f} "
-            f"(>= 1.0); PUE would be undefined")
+            f"(>= 1.0); PUE would be undefined"
+        )
     total_facility_kw = it_load_kw / (1.0 - overhead_frac)
 
     breakdown = PUEBreakdown(
@@ -255,6 +258,7 @@ def compute_pue_for_phase(
     state = classify_pue_state(pue, target, warn, crit, is_design_target)
 
     from datetime import datetime
+
     snapshot = PUESnapshot(
         phase=phase_name,
         description=phase_cfg["description"],
@@ -279,11 +283,17 @@ def compute_pue_both_phases(cfg: PUEConfig, add_demo_noise: bool = True) -> dict
     """Phase 1 = live (Buildings A/B deployed). Phase 2 = design target."""
     return {
         "phase_1": compute_pue_for_phase(
-            "phase_1", cfg, is_design_target=False,
-            add_demo_noise=add_demo_noise, seed_offset=0.0,
+            "phase_1",
+            cfg,
+            is_design_target=False,
+            add_demo_noise=add_demo_noise,
+            seed_offset=0.0,
         ),
         "phase_2": compute_pue_for_phase(
-            "phase_2", cfg, is_design_target=True,
-            add_demo_noise=add_demo_noise, seed_offset=37.0,
+            "phase_2",
+            cfg,
+            is_design_target=True,
+            add_demo_noise=add_demo_noise,
+            seed_offset=37.0,
         ),
     }

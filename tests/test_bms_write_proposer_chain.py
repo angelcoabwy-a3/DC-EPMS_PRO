@@ -75,8 +75,11 @@ def _make_wrapper(bms: StubBMS, source: str = "direct"):
         return tag.current_value if tag else None
 
     wrapped = wrap_bms_write_fn(
-        _raw, ledger=ledger, prev_value_reader=_prev,
-        source=source, loop=None,
+        _raw,
+        ledger=ledger,
+        prev_value_reader=_prev,
+        source=source,
+        loop=None,
     )
     return ledger, wrapped
 
@@ -86,7 +89,10 @@ async def test_direct_write_appends_pre_and_post_ledger_entries():
     ledger, wrapped = _make_wrapper(bms)
 
     success, message = await asyncio.to_thread(
-        wrapped, "HVAC.CHILLER1.CW_SETPOINT", 7.5, "op-cet-01",
+        wrapped,
+        "HVAC.CHILLER1.CW_SETPOINT",
+        7.5,
+        "op-cet-01",
     )
     assert success is True
     entries = await ledger.fetch_all()
@@ -128,7 +134,10 @@ async def test_failed_bms_write_still_appends_result_entry():
     ledger, wrapped = _make_wrapper(bms)
 
     success, message = await asyncio.to_thread(
-        wrapped, "HVAC.CHILLER1.CW_SETPOINT", 7.5, "op-cet-01",
+        wrapped,
+        "HVAC.CHILLER1.CW_SETPOINT",
+        7.5,
+        "op-cet-01",
     )
     assert success is False
     entries = await ledger.fetch_all()
@@ -148,8 +157,9 @@ async def test_inner_fn_exception_still_records_result_entry():
         tag = bms.read(tag_id)
         return tag.current_value if tag else None
 
-    wrapped = wrap_bms_write_fn(_explode, ledger=ledger, prev_value_reader=_prev,
-                                source="direct", loop=None)
+    wrapped = wrap_bms_write_fn(
+        _explode, ledger=ledger, prev_value_reader=_prev, source="direct", loop=None
+    )
     with pytest.raises(RuntimeError, match="driver lost link"):
         await asyncio.to_thread(wrapped, "HVAC.CHILLER1.CW_SETPOINT", 7.5, "op")
     entries = await ledger.fetch_all()
@@ -170,9 +180,9 @@ async def test_prev_value_reader_failure_does_not_block_audit():
     def _prev_explodes(tag_id):
         raise RuntimeError("BMS read timeout")
 
-    wrapped = wrap_bms_write_fn(_raw, ledger=ledger,
-                                prev_value_reader=_prev_explodes,
-                                source="direct", loop=None)
+    wrapped = wrap_bms_write_fn(
+        _raw, ledger=ledger, prev_value_reader=_prev_explodes, source="direct", loop=None
+    )
     success, _ = await asyncio.to_thread(wrapped, "x", 2.0, "op")
     assert success is True
     entries = await ledger.fetch_all()
@@ -215,10 +225,12 @@ def _build_test_app() -> tuple[FastAPI, StubBMS, ForensicLedger, _StubApprovalLo
     main.py uses. The full main.py app pulls in dozens of unrelated
     dependencies — this focused app keeps the test surface tight.
     """
-    bms = StubBMS({
-        "HVAC.CHILLER1.CW_SETPOINT": 8.0,
-        "HVAC.CTOWER1.FAN_VFD": 60.0,
-    })
+    bms = StubBMS(
+        {
+            "HVAC.CHILLER1.CW_SETPOINT": 8.0,
+            "HVAC.CTOWER1.FAN_VFD": 60.0,
+        }
+    )
     ledger = ForensicLedger(InMemoryPersistence(), key=b"k" * 32, key_version=1)
     approval_log = _StubApprovalLog()
 
@@ -235,18 +247,25 @@ def _build_test_app() -> tuple[FastAPI, StubBMS, ForensicLedger, _StubApprovalLo
     app.state.forensic_ledger = ledger
     app.state.optimizer_approval_log = approval_log
     app.state.direct_bms_write_fn = wrap_bms_write_fn(
-        _raw_bms_write, ledger=ledger, prev_value_reader=_prev_value_reader,
-        source="direct", loop=None,
+        _raw_bms_write,
+        ledger=ledger,
+        prev_value_reader=_prev_value_reader,
+        source="direct",
+        loop=None,
     )
     app.state.revert_bms_write_fn = wrap_bms_write_fn(
-        _raw_bms_write, ledger=ledger, prev_value_reader=_prev_value_reader,
-        source="revert", loop=None,
+        _raw_bms_write,
+        ledger=ledger,
+        prev_value_reader=_prev_value_reader,
+        source="revert",
+        loop=None,
     )
 
     # Minimal port of /api/bms/write that mirrors main.py logic
     @app.post("/api/bms/write")
     async def write_bms_tag(request: Request, payload: dict = Body(...)):
         from backend.cmms_models import role_rank as _role_rank
+
         _bms_role = payload.get("actor_role")
         if _role_rank(_bms_role) < 6:
             raise HTTPException(403, f"BMS write requires SME_L6; actor_role={_bms_role!r}")
@@ -272,8 +291,13 @@ def _build_test_app() -> tuple[FastAPI, StubBMS, ForensicLedger, _StubApprovalLo
             reset_proposal_context(token)
         if not success:
             raise HTTPException(400, message)
-        return {"success": True, "message": message, "tag_id": tag_id,
-                "new_value": value, "proposal_id": proposal_id}
+        return {
+            "success": True,
+            "message": message,
+            "tag_id": tag_id,
+            "new_value": value,
+            "proposal_id": proposal_id,
+        }
 
     return app, bms, ledger, approval_log
 
@@ -281,23 +305,29 @@ def _build_test_app() -> tuple[FastAPI, StubBMS, ForensicLedger, _StubApprovalLo
 async def test_endpoint_rejects_non_sme_l6():
     app, _, _, _ = _build_test_app()
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.5,
-        "actor_role": "TECH",
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+                "value": 7.5,
+                "actor_role": "TECH",
+            },
+        )
     assert r.status_code == 403
 
 
 async def test_endpoint_direct_write_records_ledger_entries():
     app, bms, ledger, _ = _build_test_app()
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.5,
-        "actor_role": "SME_L6",
-        "user": "cet-01",
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+                "value": 7.5,
+                "actor_role": "SME_L6",
+                "user": "cet-01",
+            },
+        )
     assert r.status_code == 200
     assert r.json()["new_value"] == 7.5
     entries = await ledger.fetch_all()
@@ -310,58 +340,73 @@ async def test_endpoint_direct_write_records_ledger_entries():
 async def test_endpoint_rejects_unknown_proposal_id():
     app, _, _, _ = _build_test_app()
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.5,
-        "actor_role": "SME_L6",
-        "proposal_id": "nope-12345",
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+                "value": 7.5,
+                "actor_role": "SME_L6",
+                "proposal_id": "nope-12345",
+            },
+        )
     assert r.status_code == 404
 
 
 async def test_endpoint_rejects_unapproved_proposal_id():
     app, _, _, approval_log = _build_test_app()
     pid = str(uuid.uuid4())
-    approval_log.add(_StubApproval(proposal_id=pid, decision="rejected",
-                                    bms_tag_id="HVAC.CHILLER1.CW_SETPOINT"))
+    approval_log.add(
+        _StubApproval(proposal_id=pid, decision="rejected", bms_tag_id="HVAC.CHILLER1.CW_SETPOINT")
+    )
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.5,
-        "actor_role": "SME_L6",
-        "proposal_id": pid,
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+                "value": 7.5,
+                "actor_role": "SME_L6",
+                "proposal_id": pid,
+            },
+        )
     assert r.status_code == 409
 
 
 async def test_endpoint_rejects_proposal_tag_mismatch():
     app, _, _, approval_log = _build_test_app()
     pid = str(uuid.uuid4())
-    approval_log.add(_StubApproval(proposal_id=pid, decision="approved",
-                                    bms_tag_id="HVAC.CTOWER1.FAN_VFD"))
+    approval_log.add(
+        _StubApproval(proposal_id=pid, decision="approved", bms_tag_id="HVAC.CTOWER1.FAN_VFD")
+    )
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",  # ← different tag
-        "value": 7.5,
-        "actor_role": "SME_L6",
-        "proposal_id": pid,
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",  # ← different tag
+                "value": 7.5,
+                "actor_role": "SME_L6",
+                "proposal_id": pid,
+            },
+        )
     assert r.status_code == 409
 
 
 async def test_endpoint_accepts_approved_proposal_and_stamps_ledger():
     app, _, ledger, approval_log = _build_test_app()
     pid = str(uuid.uuid4())
-    approval_log.add(_StubApproval(proposal_id=pid, decision="approved",
-                                    bms_tag_id="HVAC.CHILLER1.CW_SETPOINT"))
+    approval_log.add(
+        _StubApproval(proposal_id=pid, decision="approved", bms_tag_id="HVAC.CHILLER1.CW_SETPOINT")
+    )
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.5,
-        "actor_role": "SME_L6",
-        "user": "cet-01",
-        "proposal_id": pid,
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+                "value": 7.5,
+                "actor_role": "SME_L6",
+                "user": "cet-01",
+                "proposal_id": pid,
+            },
+        )
     assert r.status_code == 200
     entries = await ledger.fetch_all()
     assert entries[0].payload["proposal_id"] == pid
@@ -371,9 +416,13 @@ async def test_endpoint_accepts_approved_proposal_and_stamps_ledger():
 async def test_endpoint_400_on_missing_tag_id():
     app, _, _, _ = _build_test_app()
     with TestClient(app) as client:
-        r = client.post("/api/bms/write", json={
-        "value": 7.5, "actor_role": "SME_L6",
-    })
+        r = client.post(
+            "/api/bms/write",
+            json={
+                "value": 7.5,
+                "actor_role": "SME_L6",
+            },
+        )
     assert r.status_code == 400
 
 
@@ -382,12 +431,19 @@ async def test_ts_field_present_and_recent_in_ledger_entry():
     app, _, ledger, _ = _build_test_app()
     client = TestClient(app)
     t0 = time.time()
-    r = client.post("/api/bms/write", json={
-        "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
-        "value": 7.0,
-        "actor_role": "SME_L6",
-    })
+    r = client.post(
+        "/api/bms/write",
+        json={
+            "tag_id": "HVAC.CHILLER1.CW_SETPOINT",
+            "value": 7.0,
+            "actor_role": "SME_L6",
+        },
+    )
     t1 = time.time()
     assert r.status_code == 200
     entries = await ledger.fetch_all()
-    assert t0 <= entries[0].ts.timestamp() <= t1
+    # DC-EPMS-092: the ledger stamps datetime.now(UTC) (microseconds) and
+    # this test brackets it with time.time() (finer on Windows). Within one
+    # clock tick the stamp can land a fraction of a microsecond before t0.
+    # A 1 ms margin keeps the check meaningful without that artefact.
+    assert t0 - 0.001 <= entries[0].ts.timestamp() <= t1 + 0.001

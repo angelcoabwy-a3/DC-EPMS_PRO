@@ -24,7 +24,7 @@
 A 67 MW Tier IV AI factory simulated against real specs. Two phases:
 
 - **Phase 1 — Buildings A / B (deployed):** 118 NVIDIA **GB200 NVL72** racks @ 142 kW; **480 VAC trifásico 2N**; UPS Schneider Galaxy VX; chillers York YZ N+1.
-- **Phase 2 — Building D (target Q2 2026):** 250 NVIDIA **GB300 NVL144** racks @ 200 kW; upstream **3-phase AC at 35 kVAC** into MV Rectifier; downstream **800 VDC unipolar TN-S** with **SSCB clearing 1-100 µs** per IEC 60947-2 / IEC TR 63282 §5.2; BESS 2.5 MWh; full DLC retrofit to 12 VDC at GPU.
+- **Phase 2 — Building D (target Q2 2026):** 250 NVIDIA **GB300 NVL72** racks @ 200 kW provisioned; upstream **3-phase AC at 35 kVAC** into MV Rectifier; downstream **800 VDC unipolar TN-S** with **SSCB clearing 1-100 µs** per IEC 60947-2 / IEC TR 63282 §5.2; BESS 2.5 MWh; full DLC retrofit to 12 VDC at GPU.
 - **Rubin Ultra:** excluded from V9 scope.
 
 **VOCABULARY FENCE (CRITICAL).** "trifásico" applies **only** to AC upstream of the MV Rectifier. The 800 VDC bus is **unipolar (no phases)**. The phrase *"800 VDC trifásico"* is a credibility-destroying error in panel review. Schema names encode polarity: `voltage_v_phase_ab/bc/ca` for AC; `voltage_v_dc_bus` for DC.

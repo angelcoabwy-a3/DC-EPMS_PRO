@@ -6,7 +6,7 @@
  * apart between views.
  *
  * Model (design-grade, stated assumptions — not live telemetry):
- *   IT load        : 250 racks x 200 kW GB300 NVL144 = 50 MW
+ *   IT load        : 250 racks x 200 kW provisioned GB300 NVL72 = 50 MW
  *   Power chain    : MV rectifier eta + DC distribution I2R
  *   Cooling        : split DLC (CDU liquid) / air (CRAH); chiller
  *                    compressor work = heat / COP (water-cooled,
@@ -22,7 +22,7 @@
  * ════════════════════════════════════════════════════════════════ */
 
 export const PHASE2_DEFAULTS = Object.freeze({
-    itMw: 50.0,                 // 250 x 200 kW GB300 NVL144
+    itMw: 50.0,                 // 250 x 200 kW provisioned GB300 NVL72
     rectifierEff: 0.985,        // MV solid-state rectifier
     dcDistLossFrac: 0.005,      // 800 VDC bus + RPP I2R
     dlcFraction: 0.85,          // heat captured by liquid (CDU)

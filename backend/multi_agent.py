@@ -1249,7 +1249,7 @@ class CapacityPlannerAgent:
 
     # Path C2 Phase 1 deployed capacity (Buildings A/B).
     # 118 NVIDIA GB200 NVL72 racks at 142 kW each = 16 756 kW.
-    # NOTE: Phase 2 (Building D, Q2 2026) adds 250 GB300 NVL144 racks
+    # NOTE: Phase 2 (Building D, Q2 2026) adds 250 GB300 NVL72 racks (200 kW provisioned)
     # at 200 kW each = 50 000 kW (800 VDC unipolar TN-S downstream —
     # NOT trifásico per S-VOCAB-01). This constant tracks ONLY Phase 1
     # deployed capacity; Phase 2 wiring belongs in a later revision.

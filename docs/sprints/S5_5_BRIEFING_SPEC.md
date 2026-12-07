@@ -108,7 +108,7 @@ Utility (35 kVAC trifásico) ← upstream AC trifásico
   → 800 VDC unipolar TN-S downstream ← bus DC, sin fases
   → SSCBs (1-100 µs clearing)
   → Side Car Power Racks (white space retrofit)
-  → GB300 NVL144 racks (200 kW c/u, 800VDC → 12VDC at GPU)
+  → GB300 NVL72 racks (200 kW provisioned c/u, 800VDC → 12VDC at GPU)
 ```
 
 **Vocabulary defendible**: "Upstream 3-phase AC (35 kVAC trifásico) → MV Rectifier → 800 VDC unipolar TN-S downstream. Ventaja operativa: rectificación balanceada de las 3 fases, reducción del ripple en el rectificador, mitigación de armónicos reflejados a la red. La palabra 'trifásico' aplica al AC upstream, no al bus DC (que es DC unipolar, sin fases)".
@@ -423,7 +423,7 @@ pue_targets:
         (balanced rectification, reduced ripple, harmonic mitigation to grid)
       - 800 VDC unipolar TN-S downstream (sin fases — bus DC)
       - SSCBs for fault clearing 1-100 µs (IEC 60947-2)
-      - Full DLC retrofit GB300 NVL144 (200 kW/rack, 800VDC → 12VDC at GPU)
+      - Full DLC retrofit GB300 NVL72 (200 kW/rack provisioned, 800VDC → 12VDC at GPU)
       - BESS 2.5 MWh for load-swing absorption (sub-100ms capacitive buffer)
 
       Target 1.15 is achievable per OCP-LVDC modeling for this exact stack.

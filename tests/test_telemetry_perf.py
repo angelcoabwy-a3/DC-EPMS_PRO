@@ -22,7 +22,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from backend.site_model import SiteModel
@@ -79,7 +78,9 @@ def test_hot_path_under_50_ms_per_window(warm_pipeline):
     elapsed_ms = (time.perf_counter() - t0) * 1000
     avg_ms = elapsed_ms / n_iter
 
-    print(f"\n[perf] hot compute() avg over {n_iter} windows: {avg_ms:.2f} ms ({pipe.channel_count} channels)")
+    print(
+        f"\n[perf] hot compute() avg over {n_iter} windows: {avg_ms:.2f} ms ({pipe.channel_count} channels)"
+    )
     # Loose bound: 50 ms covers Pure Python fallback worst case.
     # SSE pushes every 5000 ms so we have 100x headroom.
     assert avg_ms < 50, f"hot compute() too slow: {avg_ms:.2f} ms avg"
@@ -119,11 +120,19 @@ def test_anomaly_log_trim_is_constant_time(warm_pipeline):
     for i in range(10000):
         pipe._anomaly_log.append((now, f"synthetic_ch_{i}:metric"))
 
-    t0 = time.perf_counter()
-    n = pipe.count_anomalies_60min()
-    elapsed_ms = (time.perf_counter() - t0) * 1000
+    # DC-EPMS-091: one wall-clock sample is at the mercy of whatever else
+    # the machine is doing (it failed under full-suite load). The best of
+    # five samples still catches O(n^2) growth, which would slow every one.
+    samples = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        n = pipe.count_anomalies_60min()
+        samples.append((time.perf_counter() - t0) * 1000)
+    elapsed_ms = min(samples)
 
-    print(f"\n[perf] count_anomalies_60min over {len(pipe._anomaly_log)} entries: {elapsed_ms:.2f} ms (got {n})")
+    print(
+        f"\n[perf] count_anomalies_60min over {len(pipe._anomaly_log)} entries: {elapsed_ms:.2f} ms (got {n})"
+    )
     # 50ms upper bound — current impl does set comprehension over the list,
     # which is O(n) at ~10us per 1000 entries.
     assert elapsed_ms < 50, f"count too slow: {elapsed_ms:.2f} ms"

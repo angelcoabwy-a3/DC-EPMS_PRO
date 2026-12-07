@@ -4,7 +4,7 @@
 
 **Maintainer**: Wilmer Y. Angel Beltran, Lead Architect, a3semi
 **Last updated**: 2026-05-06 (Batch 3 DevOps Quick Wins closure)
-**Scope**: A3-Alpha Toronto Area, 67 MW Path C2 (118x GB200 NVL72 Phase 1 + 250x GB300 NVL144 Phase 2)
+**Scope**: A3-Alpha Toronto Area, 67 MW Path C2 (118x GB200 NVL72 Phase 1 + 250x GB300 NVL72 Phase 2)
 
 ---
 

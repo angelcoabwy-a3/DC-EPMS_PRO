@@ -13,6 +13,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish DC-EPMS-090 (2026-12-07): Building D racks are GB300 NVL72, 200 kW provisioned (decision D13)
+
+Base `47b4e13`.
+
+- **Finding before the fix**: "GB300 NVL144" is not a product. NVL144 was
+  NVIDIA's first branding of Vera Rubin, later renamed Vera Rubin NVL72.
+  Vendor guides put a GB300 NVL72 rack at about 135 kW TDP and up to
+  155 kW peak (Lenovo rack-scale guide), so 200 kW is above the nameplate.
+- **Decision D13 (operator)**: the racks are GB300 NVL72 and 200 kW per
+  rack is a provisioned design allocation (headroom over the peak). The
+  facility model (50 MW Phase 2 IT, 67 MW total) does not change.
+  Rejected: Vera Rubin NVL72 (per-rack power only in press reports, and
+  the NIC change would resize the network model); GB300 NVL72 at its real
+  power (a redesign of Phase 2, not a lot).
+- Label corrected in `config/design/building_d.yml` (rack_model and a
+  comment on rack_kw), `pue_targets.yml`, both site models (RPP-D1/D2
+  display names), the boot splash, the header, the Building D card, the
+  Power & UPS Phase 2 caption, asset metadata and engineering notes, the
+  power budget, the node registry, two backend comments, README,
+  CLAUDE.md and the current docs. ADR-027 and `NETWORK_DESIGN.md` record
+  the correction; network outputs regenerated.
+- Landing screenshots `mission_control.webp` and `hall_3d.webp`
+  recaptured: both showed the old label.
+- `tests/test_rack_label.py`: fence that keeps "NVL144" out of code,
+  config, UI and docs (CHANGELOG and the two notes that explain the
+  correction excepted).
+- **DC-EPMS-091 RESOLVED**: `test_anomaly_log_trim_is_constant_time`
+  takes the best of five wall-clock samples instead of one.
+- **DC-EPMS-092 RESOLVED**: `test_ts_field_present_and_recent_in_ledger_entry`
+  failed once on Windows in the P5-B apply run (passed 5 of 5 alone). The
+  likely cause, not observed directly: the ledger stamps
+  `datetime.now(UTC)` (microseconds) and the test brackets it with
+  `time.time()`; within one clock tick the stamp can fall a fraction of a
+  microsecond before `t0`. The bounds now carry a 1 ms margin.
+- Pre-commit on the first commit attempt: ruff-format reformatted three
+  touched legacy files (`backend/physics/pue.py`,
+  `tests/test_bms_write_proposer_chain.py`, `tests/test_telemetry_perf.py`;
+  layout only), and mypy reported two existing `no-any-return` errors in
+  `backend/physics/pue.py` (`phase`, `first_law_thresholds`), now typed.
+  Second attempt passed every hook.
+- Not changed, noted for the operator: Phase 1 uses 142 kW per GB200
+  NVL72 rack, also above the NVIDIA nominal figure reported for GB200
+  (about 120 kW). Same treatment possible (provisioned) in a later lot.
+
 ### Polish P5-B (2026-12-07): Network & Zones view (D12, ADR-027 addendum)
 
 Base `5e1cb71`. Operator decision D12: the view is called "Network &

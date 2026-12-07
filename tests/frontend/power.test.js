@@ -300,7 +300,7 @@ describe('B1 — views/power.js Phase 2 Building D branch', () => {
         expect(p2).toContain('1-100 µs clearing');
         expect(p2).toContain('BESS D-A · 15 MWh');
         expect(p2).toContain('BESS D-B · 15 MWh');
-        expect(p2).toContain('GB300 NVL144 · 250 racks @ 200 kW');
+        expect(p2).toContain('GB300 NVL72 · 250 racks @ 200 kW provisioned');
         expect(p2).toContain('every rack fed A + B (design)');
     });
 

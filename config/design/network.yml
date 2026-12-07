@@ -150,4 +150,4 @@ fabrics:
 notes:
   - "Not a risk assessment: zones and SL-T values follow decision D11 and would need IEC 62443-3-2 work to confirm."
   - "No traffic inspection exists on these networks (OT Security OT-NET-01 stays open)."
-  - "The project labels Building D racks 'GB300 NVL144'; NVIDIA documents the product as GB300 NVL72. Sizing uses 72 GPUs per rack (DC-EPMS-090)."
+  - "Building D racks are GB300 NVL72 (72 GPUs per NVLink domain); 200 kW per rack is a provisioned allocation (D13, DC-EPMS-090 resolved)."

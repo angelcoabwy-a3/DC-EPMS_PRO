@@ -44,7 +44,7 @@ management network at 1% sustained / 10% peak utilisation.
 ### 1.1 Topology assumption
 
 Reference plant: A3-Alpha Toronto Building D wing, **100 racks at
-~200 kW IT load each** (GB300 NVL144 class), 800 VDC unipolar TN-S
+~200 kW IT load each** (GB300 NVL72, provisioned), 800 VDC unipolar TN-S
 downstream of MV Rectifier. Total IT load: **20 MW**. This is the
 densest realistic deployment in V9 scope (Rubin Ultra explicitly
 excluded -- see CLAUDE.md "What this project is").

@@ -60,9 +60,9 @@ OT zone could reach the enterprise without crossing the DMZ.
   Building D paths from shared generation (`gen_farm_d`, `mv_bus_d`,
   `stepup_xfmr_d`). Those assets sit in path A until the model closure in
   roadmap P6.
-- **DC-EPMS-090.** The project labels Building D racks "GB300 NVL144";
-  NVIDIA documents the product as GB300 NVL72. Sizing already uses
-  72 GPUs per rack.
+- **DC-EPMS-090 (resolved, decision D13).** Building D racks are
+  GB300 NVL72; the old "NVL144" label is gone. 200 kW per rack is a
+  provisioned allocation, above the vendor peak of about 155 kW.
 - **Phase 1 ports per GPU** (one 400G port) is an assumption to verify.
 - **IEC 62443-3-3 SR 5.1 and SR 5.2** were identified through secondary
   sources; verify the clause text against the edition in force before

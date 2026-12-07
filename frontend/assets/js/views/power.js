@@ -14,7 +14,7 @@
  *   - NEW: Phase 2 branch — Building D (Path C2, design target
  *     Q2 2026): 35 kV 3-phase AC -> MV RECTIFIER -> [AC/DC FENCE]
  *     -> SSCB (IEC 60947-2) -> 800 VDC UNIPOLAR TN-S bus -> BESS
- *     2.5 MWh + RPP D1/D2 -> GB300 NVL144 racks. The vocabulary
+ *     2.5 MWh + RPP D1/D2 -> GB300 NVL72 racks. The vocabulary
  *     fence (S-VOCAB-01) is drawn: "3-phase" exists ONLY upstream
  *     of the rectifier; the DC side is labeled UNIPOLAR TN-S.
  *     Rendered dashed/dimmed — it is a DESIGN, not deployed plant,
@@ -628,7 +628,7 @@ function _flatPhase2() {
             [{ key: 'rpp_d2-kw', text: '— kW' }], { breaker: false });
 
     const caption =
-        `<text class="pf-caption" x="1176" y="${SB + 60}" style="text-anchor:end">→ GB300 NVL144 · 250 racks @ 200 kW</text>`
+        `<text class="pf-caption" x="1176" y="${SB + 60}" style="text-anchor:end">→ GB300 NVL72 · 250 racks @ 200 kW provisioned</text>`
         + `<text class="pf-caption" x="1176" y="${SB + 78}" style="text-anchor:end">every rack fed A + B (design)</text>`
         + `<text class="pf-caption pf-live" x="1176" y="${SB + 96}" style="text-anchor:end" data-sld-metric="hall_d-live">`
         + 'carried by: live in LIVE mode (simulated plant)</text>';

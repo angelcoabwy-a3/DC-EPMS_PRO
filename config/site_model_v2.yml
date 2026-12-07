@@ -1045,11 +1045,11 @@ components:
     voltage_v_dc: 800
     rated_capacity_mwh: 15.0
   rpp_d_01:
-    display: RPP-D1 (Phase 2 / GB300 NVL144 rows)
+    display: RPP-D1 (Phase 2 / GB300 NVL72 rows)
     type: rpp
     rated_kw: 2000
   rpp_d_02:
-    display: RPP-D2 (Phase 2 / GB300 NVL144 rows)
+    display: RPP-D2 (Phase 2 / GB300 NVL72 rows)
     type: rpp
     rated_kw: 2000
   gen_farm_d:

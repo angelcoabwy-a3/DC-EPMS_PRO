@@ -47,7 +47,7 @@ describe('DC-EPMS-055 — design count vs modelled count', () => {
     });
 
     it('header and boot splash mark the 118 / 250 / 368 figures as design', () => {
-        expect(html).toContain('Design P1: 118 GB200 NVL72 / P2: 250 GB300 NVL144');
+        expect(html).toContain('Design P1: 118 GB200 NVL72 / P2: 250 GB300 NVL72');
         expect(html).toContain('67 MW · 368 racks (design)');
         expect(html).toContain('<strong>Hardware (design):</strong>');
         expect(html).toContain('Blackwell fleet · design');

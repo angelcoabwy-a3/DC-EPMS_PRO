@@ -45,7 +45,7 @@ function design(overrides = {}) {
             { id: 'rack_feeds', current: { value: 250 } },
             { id: 'mv_rectifiers', total: 4 },
             { id: 'cdus', per_row: 3, rack_flow: { value: 111.7 }, row_flow: { value: 447 } },
-            { id: 'racks', label: 'NVIDIA GB300 NVL144', unit: { value: 200 } },
+            { id: 'racks', label: 'NVIDIA GB300 NVL72', unit: { value: 200 } },
         ],
         layout: { hall: 'DH1', rows, extent_mm: { x: 2400, y: 3600 } },
     }, overrides);

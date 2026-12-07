@@ -15,8 +15,11 @@ hall: DH1
 
 it:
   racks: 250                    # CLAUDE.md Path C2
-  rack_kw: 200                  # CLAUDE.md Path C2 (GB300 NVL144 design)
-  rack_model: "NVIDIA GB300 NVL144 (project design label)"
+  # Provisioned per-rack design allocation, not the rack nameplate. Vendor
+  # guides put GB300 NVL72 at about 135 kW TDP and up to 155 kW peak
+  # (Lenovo rack-scale guide); 200 kW keeps headroom (decision D13).
+  rack_kw: 200                  # Path C2, provisioned (D13)
+  rack_model: "NVIDIA GB300 NVL72 (200 kW provisioned per rack)"
 
 dc:
   nominal_v: 800                # unipolar TN-S, no phases

@@ -92,9 +92,11 @@ model). Fenced by NW-SLT-D11.
   `stepup_xfmr_d`) feeds both rectifier paths, a common point that
   contradicts ADR-021 revision 3. It is part of the open DC-EPMS-076 model
   closure (roadmap P6); the assets are zoned with path A until then.
-- Rack label: the project calls Building D racks "GB300 NVL144"; NVIDIA
-  documents the product as GB300 NVL72. Sizing uses 72 GPUs per rack
-  (DC-EPMS-090, label correction pending).
+- Rack label (DC-EPMS-090, resolved by decision D13): the project called
+  Building D racks "GB300 NVL144", a name that does not exist (NVL144 was
+  the first branding of Vera Rubin, later renamed NVL72). They are GB300
+  NVL72, and 200 kW per rack is a provisioned allocation. Sizing uses
+  72 GPUs per rack.
 - Not modelled: traffic inspection, firewall rule sets, addressing,
   wireless, the fire alarm signalling network itself, WAN carriers.
 
