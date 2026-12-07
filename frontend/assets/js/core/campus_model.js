@@ -197,6 +197,40 @@ export function buildCampus(payload) {
     };
 }
 
+// ── P4-B2: rendering quality and day / night ─────────────────────
+// Same governor as the 3D Hall (core/hall3d_model.js governQuality):
+// two consecutive one-second windows under 30 fps drop one level.
+
+/** Campus quality levels: 2 HIGH, 1 MEDIUM, 0 LOW. */
+export function campusQuality(level) {
+    if (level >= 2) return { bloom: true, shadows: true, pixelRatio: 2, label: 'HIGH' };
+    if (level === 1) return { bloom: false, shadows: true, pixelRatio: 1.5, label: 'MEDIUM' };
+    return { bloom: false, shadows: false, pixelRatio: 1, label: 'LOW' };
+}
+
+/** Starting level. Phones and touch-first screens start at MEDIUM: the
+ *  iPhone frame rate has not been measured (P4-B1 measured the G14 only). */
+export function initialQualityLevel({ width = 1920, coarsePointer = false } = {}) {
+    return (width < 640 || coarsePointer) ? 1 : 2;
+}
+
+/** Scene palette per mode. Night is the default (dark operations UI). */
+export const MODES = Object.freeze({
+    night: {
+        skyTop: '#0d1620', skyBottom: '#0b0d10', ground: 0x0A0D11, lot: 0x141B22,
+        pad: 0x161C23, substation: 0x1E262F,
+        hemi: 0.55, key: 1.15, env: 0.25, exposure: 1.05, bloomStrength: 0.85, bloomThreshold: 0.3,
+    },
+    day: {
+        skyTop: '#8fa9c2', skyBottom: '#dfe6ec', ground: 0x56606b, lot: 0x6d7782,
+        pad: 0x8C959E, substation: 0x76808A,
+        hemi: 0.9, key: 2.0, env: 0.6, exposure: 0.95, bloomStrength: 0.15, bloomThreshold: 0.9,
+    },
+});
+
+export function nextMode(mode) { return mode === 'day' ? 'night' : 'day'; }
+
 export const __campus_test__ = {
     toWorldBox, buildCampus, isoExtent, fitViewSize, M_TO_WORLD, VIEW_MARGIN, HEIGHTS_M, DRILL_IDS,
+    campusQuality, initialQualityLevel, MODES, nextMode,
 };

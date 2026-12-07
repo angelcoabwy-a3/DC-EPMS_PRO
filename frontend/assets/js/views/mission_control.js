@@ -34,7 +34,19 @@
 import * as THREE from '/assets/vendor/three.module.min.js';
 import { subscribe, setState } from '../core/state.js';
 import { registerAlias } from '../core/router.js';
-import { buildCampus, fitViewSize } from '../core/campus_model.js';
+import {
+    buildCampus, fitViewSize, campusQuality, initialQualityLevel, MODES, nextMode,
+} from '../core/campus_model.js';
+import { governQuality } from '../core/hall3d_model.js';
+// P4-B2: post-processing addons load on demand (_loadFxAddons), only
+// when the campus boots; a failed load leaves the plain renderer path.
+const FX_ADDONS = Object.freeze({
+    composer: '/assets/vendor/three-addons/postprocessing/EffectComposer.js',
+    render: '/assets/vendor/three-addons/postprocessing/RenderPass.js',
+    bloom: '/assets/vendor/three-addons/postprocessing/UnrealBloomPass.js',
+    output: '/assets/vendor/three-addons/postprocessing/OutputPass.js',
+    room: '/assets/vendor/three-addons/environments/RoomEnvironment.js',
+});
 import { escapeHTML } from '../core/sanitize.js';
 
 const API_BASE = '';
@@ -72,7 +84,17 @@ let _flowGroups = [];
 // P4-B1: campus from config/design/site_plan.yml (null = legacy scene)
 let _campus = null;
 let _viewSize = 95;
-const LEGACY_VIEW_SIZE = 95;   // [{ instMesh, curve, count, speed, t[] }]
+const LEGACY_VIEW_SIZE = 95;
+
+// P4-B2: post-processing, quality governor, day / night (campus only).
+const MODE_LS_KEY = 'mc_campus_mode_v1';
+let _composer = null;
+let _bloom = null;
+let _fx = null;                   // { hemi, key, groundMat, lotMat }
+let _quality = { level: 2, low: 0, manual: false };
+let _mode = 'night';
+let _qWin = { frames: 0, t0: 0 };
+let _ctrlEl = null;   // [{ instMesh, curve, count, speed, t[] }]
 
 // FPS HUD
 let _fpsBuffer = [];
@@ -137,7 +159,8 @@ function _buildCampusScene(width, height, campus) {
     scene.background = new THREE.Color(0x0B0D10);
 
     // Lights: soft sky fill + one shadow-casting key (sun from the south-west).
-    scene.add(new THREE.HemisphereLight(0x9fb4c8, 0x0b0d10, 0.55));
+    const hemi = new THREE.HemisphereLight(0x9fb4c8, 0x0b0d10, 0.55);
+    scene.add(hemi);
     const key = new THREE.DirectionalLight(0xdcecff, 1.15);
     key.position.set(-40, 70, 45);
     key.castShadow = true;
@@ -159,6 +182,7 @@ function _buildCampusScene(width, height, campus) {
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.06;
+    _fx = { hemi, key, groundMat: ground.material, lotMat: null, pads: [] };
     ground.receiveShadow = true;
     scene.add(ground);
     const lot = new THREE.Mesh(
@@ -167,6 +191,7 @@ function _buildCampusScene(width, height, campus) {
     );
     lot.rotation.x = -Math.PI / 2;
     lot.position.y = -0.03;
+    _fx.lotMat = lot.material;
     lot.receiveShadow = true;
     scene.add(lot);
     if (campus.buildable) {
@@ -213,6 +238,7 @@ function _buildCampusScene(width, height, campus) {
             });
             mesh = new THREE.Mesh(geo, mat);
             mesh.receiveShadow = true;
+            _fx.pads.push({ mat, sub });
             _edgeBox(scene, geo, pos, CAMPUS_COL.setback, 0.8);
         }
         mesh.position.copy(pos);
@@ -299,6 +325,141 @@ function _setupCampusFlow(scene, campus) {
         scene.add(inst);
         _flowGroups.push({ instMesh: inst, curve, count: n, speed: 0.12, t: Array.from({ length: n }, (_, i) => i / n) });
     }
+}
+
+// ─── P4-B2: sky, bloom, quality governor, day / night ───────────
+function _skyTexture(top, bottom) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 2;
+    c.height = 256;
+    const g = c.getContext && c.getContext('2d');
+    if (!g) return null;
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 2, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+}
+
+function _loadMode() {
+    try {
+        const m = window.localStorage.getItem(MODE_LS_KEY);
+        return m === 'day' ? 'day' : 'night';
+    } catch { return 'night'; }
+}
+
+function _applyMode(mode) {
+    _mode = mode === 'day' ? 'day' : 'night';
+    const m = MODES[_mode];
+    if (_scene) {
+        const old = _scene.background;
+        _scene.background = _skyTexture(m.skyTop, m.skyBottom) || new THREE.Color(m.skyBottom);
+        if (old && old.isTexture) old.dispose();
+        _scene.environmentIntensity = m.env;
+    }
+    if (_fx) {
+        _fx.hemi.intensity = m.hemi;
+        _fx.key.intensity = m.key;
+        _fx.groundMat.color.setHex(m.ground);
+        if (_fx.lotMat) _fx.lotMat.color.setHex(m.lot);
+        for (const p of _fx.pads || []) p.mat.color.setHex(p.sub ? m.substation : m.pad);
+    }
+    if (_renderer) {
+        _renderer.toneMappingExposure = m.exposure;
+        _renderer.shadowMap.needsUpdate = true;
+    }
+    if (_bloom) {
+        _bloom.strength = m.bloomStrength;
+        _bloom.threshold = m.bloomThreshold;
+    }
+    try { window.localStorage.setItem(MODE_LS_KEY, _mode); } catch { /* storage unavailable */ }
+    _refreshControls();
+}
+
+function _applyQuality(q) {
+    _quality = q;
+    const set = campusQuality(q.level);
+    if (_bloom) _bloom.enabled = set.bloom;
+    if (_renderer) {
+        const pr = Math.min(window.devicePixelRatio || 1, set.pixelRatio);
+        _renderer.setPixelRatio(pr);
+        if (_composer) _composer.setPixelRatio(pr);
+        if (_renderer.shadowMap.enabled !== set.shadows) {
+            _renderer.shadowMap.enabled = set.shadows;
+            // Materials compile with or without shadow code: rebuild them.
+            if (_scene) _scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+        }
+        _renderer.shadowMap.needsUpdate = true;
+    }
+    _resize();
+    _refreshControls();
+}
+
+function _refreshControls() {
+    if (!_ctrlEl) return;
+    const mb = _ctrlEl.querySelector('[data-mc-mode]');
+    const qb = _ctrlEl.querySelector('[data-mc-quality]');
+    if (mb) mb.textContent = _mode === 'day' ? 'Day' : 'Night';
+    if (qb) qb.textContent = campusQuality(_quality.level).label + (_quality.manual ? '' : ' (auto)');
+}
+
+function _buildControls(wrap) {
+    if (_ctrlEl || !wrap) return;
+    const el = document.createElement('div');
+    el.className = 'mc-ctrl';
+    el.innerHTML =
+        '<button type="button" class="mc-ctrl-btn" data-mc-mode title="Lighting: night or day">Night</button>'
+        + '<button type="button" class="mc-ctrl-btn" data-mc-quality '
+        + 'title="Rendering quality. Drops automatically below 30 fps; click to set it by hand.">HIGH</button>'
+        + '<span class="mc-ctrl-note">procedural sky, heights illustrative</span>';
+    el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-mc-mode]')) _applyMode(nextMode(_mode));
+        else if (e.target.closest('[data-mc-quality]')) {
+            _applyQuality({ level: (_quality.level + 2) % 3, low: 0, manual: true });   // HIGH -> LOW -> MEDIUM
+        }
+    });
+    wrap.appendChild(el);
+    _ctrlEl = el;
+}
+
+async function _loadFxAddons() {
+    const [c, r, b, o, e] = await Promise.all([
+        import(FX_ADDONS.composer), import(FX_ADDONS.render), import(FX_ADDONS.bloom),
+        import(FX_ADDONS.output), import(FX_ADDONS.room),
+    ]);
+    return {
+        EffectComposer: c.EffectComposer, RenderPass: r.RenderPass, UnrealBloomPass: b.UnrealBloomPass,
+        OutputPass: o.OutputPass, RoomEnvironment: e.RoomEnvironment,
+    };
+}
+
+async function _setupCampusFx(wrap, w, h) {
+    try {
+        const A = await _loadFxAddons();
+        const pmrem = new THREE.PMREMGenerator(_renderer);
+        _scene.environment = pmrem.fromScene(new A.RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
+        const composer = new A.EffectComposer(_renderer);
+        composer.addPass(new A.RenderPass(_scene, _camera));
+        _bloom = new A.UnrealBloomPass(new THREE.Vector2(Math.max(1, w / 2), Math.max(1, h / 2)), 0.55, 0.4, 0.62);
+        composer.addPass(_bloom);
+        composer.addPass(new A.OutputPass());
+        composer.setSize(w, h);
+        _composer = composer;
+    } catch (e) {
+        // Plain renderer path: no bloom, no environment reflections.
+        console.warn('[mission_control] post-processing unavailable:', e);
+        _composer = null;
+        _bloom = null;
+    }
+    _buildControls(wrap);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    _applyMode(_loadMode());
+    _applyQuality({ level: initialQualityLevel({ width: window.innerWidth, coarsePointer: coarse }), low: 0, manual: false });
 }
 
 async function _fetchCampus() {
@@ -981,7 +1142,7 @@ function _campusVisible() {
 function _tick(ts) {
     _rafId = requestAnimationFrame(_tick);
     if (!_renderer || !_scene || !_camera) return;
-    if (!_campusVisible()) { _lastFrameTs = 0; return; }
+    if (!_campusVisible()) { _lastFrameTs = 0; _qWin.t0 = 0; return; }
 
     const dt = _lastFrameTs ? (ts - _lastFrameTs) / 1000 : 0.016;
     _lastFrameTs = ts;
@@ -989,8 +1150,16 @@ function _tick(ts) {
     // Particle flow advance
     _updatePowerFlow(Math.min(dt, 0.1));   // cap dt to avoid jumps after tab-switch
 
-    // Render
-    _renderer.render(_scene, _camera);
+    // Render (P4-B2: through the composer when the campus has one). The
+    // composer renders several passes; count the frame, not the last pass.
+    if (_composer) {
+        _renderer.info.autoReset = false;
+        _renderer.info.reset();
+        _composer.render();
+    } else {
+        _renderer.render(_scene, _camera);
+    }
+    _governTick(ts);
 
     // Overlay panels are HUD MODE — positioned on drag/resize/reset,
     // intentionally decoupled from this (possibly unstable) render loop.
@@ -1005,6 +1174,19 @@ function _tick(ts) {
         if (_hudDraw) _hudDraw.textContent = String(info.render.calls);
         if (_hudTris) _hudTris.textContent = String(info.render.triangles);
     }
+}
+
+// P4-B2: one-second fps windows feed the quality governor.
+function _governTick(ts) {
+    if (!_campus && !_composer) return;
+    if (!_qWin.t0) { _qWin = { frames: 0, t0: ts }; return; }
+    _qWin.frames += 1;
+    if (ts - _qWin.t0 < 1000) return;
+    const fps = (_qWin.frames * 1000) / (ts - _qWin.t0);
+    _qWin = { frames: 0, t0: ts };
+    const q = governQuality(_quality, fps);
+    if (q.level !== _quality.level) _applyQuality(q);
+    else _quality = q;
 }
 
 // ─── Hover + tooltip ────────────────────────────────────────────
@@ -1239,6 +1421,7 @@ function _resize() {
     _camera.top    =  viewSize / 2;
     _camera.bottom = -viewSize / 2;
     _camera.updateProjectionMatrix();
+    if (_composer) _composer.setSize(w, h);
     _hudOnResize();   // B1 HUD MODE — re-clamp panels + redraw connectors
 }
 
@@ -1283,6 +1466,7 @@ async function _boot() {
             // Static geometry: render the shadow map once, not every frame.
             _renderer.shadowMap.autoUpdate = false;
             _renderer.shadowMap.needsUpdate = true;
+            await _setupCampusFx(wrap, w, h);
         } else {
             _setupPowerFlow(_scene);
         }
@@ -1400,6 +1584,11 @@ export const __mc_test__ = {
     HOME_LABEL,
     LEGACY_ROUTE,
     campusVisible:    _campusVisible,
+    governTick:       _governTick,
+    getQuality:       () => ({ ..._quality }),
+    setComposerForTest: (c) => { _composer = c; },
+    FX_ADDONS,
+    getMode:          () => _mode,
     hudPointerDown:   _hudOnPointerDown,
     hudPointerUp:     _hudOnPointerUp,
     TAP_SLOP_PX,
@@ -1424,6 +1613,10 @@ export const __mc_test__ = {
     // Restore module state between tests
     reset() {
         _booted = false;
+        _composer = null;
+        _bloom = null;
+        _quality = { level: 2, low: 0, manual: false };
+        _qWin = { frames: 0, t0: 0 };
         clearTimeout(_transitionWatchdog);
         _transitionWatchdog = null;
         _transitioning = false;

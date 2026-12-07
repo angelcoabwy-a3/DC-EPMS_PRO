@@ -13,6 +13,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P4-B2 (2026-12-07): campus bloom, day / night, quality governor
+
+Base `6e53bfc`. Operator measurement: 60 fps on the G14 with P4-B1
+(vsync cap); iPhone not measured yet.
+
+- **Post-processing** on the home campus: EffectComposer, UnrealBloomPass
+  and OutputPass (vendored three.js r166 addons, already used by the 3D
+  Hall). Loaded with dynamic `import()` only when the campus boots; if the
+  load fails the plain renderer path stays. Environment reflections from
+  RoomEnvironment (PMREM).
+- **Day / night**: a button on the scene switches palette, sky gradient,
+  light levels, exposure and bloom (night glows, day barely). Remembered
+  per browser (`localStorage`, wrapped). The sky is a procedural gradient,
+  not an HDRI (no HDR asset can be fetched from the build environment);
+  the scene says "procedural sky, heights illustrative".
+- **Quality governor**, same rule as the 3D Hall (`governQuality`): two
+  consecutive one-second windows under 30 fps drop one level. HIGH: bloom,
+  shadows, pixel ratio up to 2. MEDIUM: no bloom, pixel ratio 1.5. LOW:
+  no bloom, no shadows, pixel ratio 1. A button cycles the level by hand
+  (manual stops the auto drop). Phones and touch-first screens start at
+  MEDIUM because the iPhone has not been measured.
+- The FPS HUD counted only the composer's last full-screen pass
+  (`DRAW 1 | TRIS 1`); renderer stats are now reset once per frame.
+- Fences: `tests/frontend/campus_model.test.js` (+6: levels, start level,
+  palettes, governor drop after two slow seconds and not after one, 60 fps
+  keeps HIGH, addons vendored and not statically imported).
+- Not measured: fps with bloom on the G14 and the iPhone. Headless
+  SwiftShader: 10 fps at HIGH, governor dropped to LOW automatically.
+- Floors (Linux): pytest unchanged (2315, no backend change); vitest
+  1070 / 66 files (+6).
+
 ### Polish P4-B1 (2026-12-07): campus 3D from the site plan
 
 Base `cacf13b`. First lot of P4-B (real-time campus).

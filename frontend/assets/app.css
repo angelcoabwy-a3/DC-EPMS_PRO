@@ -11956,3 +11956,36 @@ body.landing-mode .panel-main { padding: 0; }
     #view-overview .mc-fps-hud,
     #view-overview .mc-status { display: none; }
 }
+
+/* P4-B2: campus lighting and quality controls (top centre of the scene). */
+.mc-ctrl {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 6;
+    background: rgba(11, 13, 16, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 4px 6px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+}
+.mc-ctrl-btn {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font: inherit;
+    padding: 2px 8px;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.mc-ctrl-btn:hover,
+.mc-ctrl-btn:focus-visible { border-color: var(--accent-line); color: var(--accent); outline: none; }
+.mc-ctrl-note { color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 640px) {
+    .mc-ctrl-note { display: none; }
+}
