@@ -13,6 +13,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P4-C (2026-12-07): campus cinematic pipeline (D6 = Blender)
+
+Base `c99f072`. Operator decision D6: Claude chooses; Blender (ADR-026
+addendum).
+
+- `scripts/cinematic/export_site_plan_json.py`: the site-plan payload the
+  API serves, as JSON for Blender; refuses a plan that fails its checks.
+- `scripts/cinematic/build_campus_scene.py` (runs inside Blender 4.2 LTS or
+  later; validated here with the bpy 5.0.1 module): campus from the plan,
+  procedural materials, dusk gradient sky, low sun, glowing edges and
+  feeders, generator rims by path, compositor glare, and a seamless 36 s
+  camera loop (establishing view, Phase 1, yard, Building D, back).
+  Arguments by `--` or by `DC_EPMS_CINE_*` environment variables (Windows
+  PowerShell 5.1 can drop a bare `--`).
+- `scripts/cinematic/encode_web.py`: H.264 MP4 under 1000 KB (pre-commit
+  refuses files over 1024 KB), quality ladder that steps down to 960 px
+  wide before going blocky, WebP poster, `manifest.json` with provenance.
+  ffmpeg from `imageio-ffmpeg` or PATH.
+- `scripts/cinematic/render_cinematic.ps1`: one command on the G14 (finds
+  Blender, exports, renders with Eevee, checks the frame count because
+  Blender exits 0 on script errors, encodes, runs the tests). Does not
+  commit.
+- Landing: a "The campus" section with the film, hidden until
+  `frontend/assets/video/manifest.json` says a render is published
+  (`views/landing_film.js`). Muted, inline, loop; no autoplay with reduced
+  motion or data saving; controls if the browser refuses autoplay; only
+  same-origin `/assets/video/` URLs. Caption: DESIGN CONCEPT, heights
+  illustrative.
+- The landing screenshot of the old Mission Control campus is replaced by
+  the Facility Overview with the site-plan campus.
+- Found while validating: in Eevee the lot vanished into the ground
+  (5 cm apart at a 400 m camera distance with a 0.1 m near clip). Layers
+  now 0.5 m apart and the near clip is 2 m.
+- Fences: `tests/test_cinematic.py` (9: heights equal the home campus,
+  loop length equals the orchestrator's frame count, environment
+  arguments, no network in the scene script, PowerShell rules, manifest
+  honesty, budget under the pre-commit limit, an end-to-end encode,
+  empty-frame refusal), `tests/frontend/landing_film.test.js` (7).
+- Not done here: the final render (needs the G14 GPU). Preview frames only
+  (Cycles CPU, 640 x 360, about 5 s a frame on 2 cores).
+- Floors (Linux): pytest 2324 passed on legacy and v2 (+9); vitest
+  1077 / 67 files (+7, +1 file).
+
 ### Polish P4-B2 (2026-12-07): campus bloom, day / night, quality governor
 
 Base `6e53bfc`. Operator measurement: 60 fps on the G14 with P4-B1

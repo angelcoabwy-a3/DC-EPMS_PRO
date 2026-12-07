@@ -24,6 +24,7 @@
 
 import { escapeHTML } from '../core/sanitize.js';
 import { hasValidToken, login } from '../core/auth.js';
+import { initLandingFilm } from './landing_film.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -133,6 +134,8 @@ function showLoginView() {
     // P3-A: the signed-out state is the public landing page; the app
     // chrome (nav, side panel, telemetry strip, status pills) is hidden.
     document.body.classList.add('landing-mode');
+    // P4-C: the campus film, only when a render has been published.
+    initLandingFilm();
 }
 
 function hideLoginView() {

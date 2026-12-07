@@ -209,3 +209,4 @@ scripts/probe_photos/
 pip-build-tracker-*/
 pip-download-*/
 pytest-of-*/
+frontend/assets/video/_encode_tmp.mp4

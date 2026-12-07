@@ -1946,6 +1946,20 @@
                     </div>
                 </section>
 
+                <!-- P4-C (D6 = Blender): campus film. Hidden until
+                     /assets/video/manifest.json says a render is published
+                     (views/landing_film.js). Muted, inline, no autoplay with
+                     reduced motion or data saving. -->
+                <section class="landing-section" aria-labelledby="landing-film" data-landing-film hidden>
+                    <h2 class="landing-h2" id="landing-film">The campus</h2>
+                    <figure class="landing-film">
+                        <video class="landing-video" data-landing-video muted loop playsinline preload="none"
+                               aria-label="Camera flight over the A3-Alpha campus: Buildings A and B, the generator yards, Building D and its BESS"></video>
+                        <figcaption><span class="landing-film-tag">DESIGN CONCEPT</span> Simulated facility, rendered
+                            in Blender from the campus site plan. Heights are illustrative.</figcaption>
+                    </figure>
+                </section>
+
                 <section class="landing-section" aria-labelledby="landing-screens">
                     <h2 class="landing-h2" id="landing-screens">Screens</h2>
                     <div class="landing-shots">
@@ -1966,8 +1980,8 @@
                         </figure>
                         <figure class="landing-shot">
                             <img src="/assets/img/landing/mission_control.webp" width="1200" height="941" loading="lazy"
-                                 alt="Mission Control isometric view of buildings A, B, D and the yard">
-                            <figcaption>Mission Control: the campus at a glance.</figcaption>
+                                 alt="Facility Overview: KPI cards, the campus drawn from the site plan with buildings, generator rows and BESS, and the Site Health Index">
+                            <figcaption>Facility Overview: KPIs and the campus drawn from the site plan.</figcaption>
                         </figure>
                     </div>
                 </section>

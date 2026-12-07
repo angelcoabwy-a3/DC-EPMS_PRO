@@ -81,3 +81,24 @@ force; no clause of those documents was checked for this ADR.
 2. Confirm the clearance rules or supply the references to use.
 3. Decide where Building D rejects heat (roof dry coolers, a cooling
    tower yard, or a heat-reuse connection); the plan reserves no pad yet.
+
+## Addendum (2026-12-07): cinematic loop from the same plan (P4-C, D6)
+
+Operator decision D6: Claude chooses the render tool. Chosen: **Blender**.
+
+- Scriptable in Python, so the film is generated from
+  `config/design/site_plan.yml` through the same export the API serves
+  (`scripts/cinematic/export_site_plan_json.py`), not modelled by hand.
+  Heights match `HEIGHTS_M` in `core/campus_model.js` (fenced by a test).
+- Free, and its Eevee renderer runs on the operator's RTX 3060 6 GB.
+  UE5 memory use on 6 GB was never measured; Blender avoids that risk.
+- No downloaded assets: procedural materials and a gradient dusk sky.
+- Final render on the operator's GPU (Eevee, 1280 x 720, 36 s at 30 fps,
+  seamless loop). The build environment has 2 CPU cores, so it only
+  renders preview frames (Cycles CPU, 640 x 360).
+- Size budget: under 1000 KB, because pre-commit refuses files over
+  1024 KB. H.264 MP4 (plays on the iPhone and every browser); the encoder
+  steps down to 960 px wide before shipping a blocky picture.
+- The landing shows the film only when `frontend/assets/video/manifest.json`
+  says a render is published; muted, inline, no autoplay with reduced
+  motion or data saving; labelled DESIGN CONCEPT.
