@@ -187,7 +187,7 @@ body {
    docs/design/B1-mission-control-brief.md before committing to
    production B1. Anthracite+cyan, no kitsch. */
 
-#view-mission-control .view-hdr h2 {
+.home-hdr h2 {
     font-size: 18px;
     font-weight: 600;
     color: var(--text);
@@ -8316,6 +8316,9 @@ body {
     border-radius: 6px; padding: 5px 12px; font-size: 11.5px;
     color: #8fa3b8; backdrop-filter: blur(6px);
 }
+/* DC-EPMS-086: display:flex above beat the UA [hidden] rule, so the
+   trail stayed on screen after "dismiss". */
+.mc-breadcrumb[hidden] { display: none; }
 .mc-crumb { color: #8fa3b8; }
 .mc-crumb-here { color: #c7d6e2; }
 .mc-crumb-home {
@@ -11826,4 +11829,130 @@ body.landing-mode .panel-main { padding: 0; }
     .landing-caps, .landing-shots { grid-template-columns: 1fr; }
     .landing-evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .landing-btn { min-height: 44px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+ *  P3-B Facility Overview (home). Operating layer: grey canvas,
+ *  colour only for state (ISA-101). Bands below the campus.
+ * ════════════════════════════════════════════════════════════════ */
+.home-hdr { margin-bottom: 10px; }
+.home-band {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+    margin: 14px 0;
+}
+.home-band-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.home-band-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+.home-band-note { font-size: 11px; color: var(--text-muted); }
+.home-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.home-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    min-width: 0;
+}
+.home-tile-domain {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+}
+.home-tile-domain .mc-tag { margin-left: 6px; }
+.home-tile-text {
+    margin: 0;
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+.home-tile-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-tile-link {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font-size: 11.5px;
+    padding: 4px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+.home-tile-link:hover,
+.home-tile-link:focus-visible {
+    border-color: var(--accent-line);
+    color: var(--accent);
+    outline: none;
+}
+.home-drill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-left: 3px solid var(--accent);
+}
+.home-drill-copy { min-width: 0; }
+.home-drill-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.home-drill-copy h3 { margin: 4px 0 6px; font-size: 15px; color: var(--text); }
+.home-drill-text { margin: 0 0 6px; font-size: 12px; line-height: 1.5; color: var(--text-muted); max-width: 760px; }
+.home-drill-note { font-size: 11px; color: var(--text-dim); }
+.home-drill-btn { flex-shrink: 0; white-space: nowrap; }
+
+@media (max-width: 1200px) {
+    .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+    .home-tiles { grid-template-columns: 1fr; }
+    .home-drill { flex-direction: column; align-items: stretch; }
+    .home-drill-btn { white-space: normal; }
+    /* Phone: the four HUD cards cannot float over a 440 px scene without
+       covering it. Scene on top, cards as a 2 x 2 grid below it; the drag
+       layout, connectors and debug HUD are desktop-only. */
+    #view-overview .mc-canvas-wrap { height: auto; }
+    #view-overview .mc-canvas { height: 240px; }
+    #view-overview .mc-overlay-layer {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 8px;
+        pointer-events: auto;
+    }
+    #view-overview .mc-overlay-card {
+        position: static;
+        width: auto;
+        left: auto !important;
+        top: auto !important;
+        min-width: 0;
+        touch-action: auto;
+        cursor: pointer;
+    }
+    #view-overview .mc-connector-svg,
+    #view-overview .mc-reset-layout-btn,
+    #view-overview .mc-fps-hud,
+    #view-overview .mc-status { display: none; }
 }

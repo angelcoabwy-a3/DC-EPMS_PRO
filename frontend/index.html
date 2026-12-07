@@ -76,7 +76,7 @@
             <span>67 MW · 368 racks (design)</span>
         </div>
         <div class="boot-splash-meta-sub">
-            <span>Phase 1: 118 GB200 NVL72 @ 480 VAC trif&aacute;sico</span>
+            <span>Phase 1: 118 GB200 NVL72 @ 480 VAC 3-phase</span>
             <span class="sep">·</span>
             <span>Phase 2: 250 GB300 NVL144 @ 800 VDC unipolar TN-S</span>
         </div>
@@ -157,8 +157,7 @@
                  markup + CSS only. Labs is folded and hidden in public mode. -->
             <div class="nav-section nav-group" data-nav-group="operation" role="group" aria-labelledby="nav-group-operation">
                 <div class="nav-group-title" id="nav-group-operation">Operation</div>
-                <div class="nav-item active" data-route="overview"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="activity"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Overview</div>
-                <div class="nav-item" data-route="mission-control"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="box"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Mission Control</div>
+                <div class="nav-item active" data-route="overview"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="activity"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Facility Overview</div>
                 <div class="nav-item" data-route="incidents"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>Incidents</div>
                 <div class="nav-item" data-route="power"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="zap"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></span>Power &amp; UPS</div>
                 <div class="nav-item" data-route="device-control"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="sliders-horizontal"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>Power Controls</div>
@@ -211,7 +210,7 @@
 
             <div class="nav-section" style="margin-top:auto;padding-top:20px">
                 <div style="font-size:9px;color:#6C737D;font-family:monospace;letter-spacing:0.5px">
-                    DC-EPMS PRO <span data-app-version-stamp>v0.18.0</span><br>
+                    DC-EPMS PRO <span data-app-version-stamp>v0.19.0</span><br>
                     <span id="build-ts" style="color:#4CAF50">● online</span>
                 </div>
             </div>
@@ -221,6 +220,18 @@
 
             <!-- ══════════ View: Overview (default) ══════════ -->
             <div class="view" id="view-overview">
+
+            <!-- P3-B (roadmap 05, D1 = A): Facility Overview is the home.
+                 Mission Control (campus 3D) and the Overview KPIs live in
+                 one view; the old #mission-control route is an alias. -->
+            <div class="view-hdr home-hdr">
+                <h2>Facility Overview <span class="mc-tag mc-tag-sim" title="Every value on this view comes from the in-process simulator or the design model; no field equipment is connected.">Simulated</span></h2>
+                <div class="view-sub">
+                    A3-Alpha Toronto Area &middot; Path C2 &middot; 67 MW total &middot; Tier IV 2N &middot;
+                    Click a building or its card to drill in.
+                    <span class="mc-rack-note" id="mc-rack-note">Rack counts: racks modelled in the site model.</span>
+                </div>
+            </div>
 
             <div id="advisory-zone"></div>
 
@@ -247,6 +258,82 @@
                 </div>
             </div>
             <div class="kpi-source-note" id="kpi-source-note" hidden>Hall temperature, IT load and fleet: in-process Path C2 simulator (no TimescaleDB row). Hall temperature = mean rack inlet.</div>
+
+            <!-- Campus (was the Mission Control view). -->
+            <div class="mc-canvas-wrap" id="mc-canvas-wrap">
+                <canvas id="mc-canvas" class="mc-canvas" role="img"
+                        aria-label="Isometric 3D view of the A3-Alpha facility - Buildings A, B, D and the utility Yard. Use the building cards to inspect each."></canvas>
+                <!-- Glassmorphism overlay cards (positioned by JS each frame) -->
+                <div class="mc-overlay-layer" id="mc-overlay-layer">
+                    <div class="mc-overlay-card" id="mc-card-a" data-building="building_a" data-state="healthy" hidden
+                         role="button" tabindex="0" aria-label="Drill into Building A - open the rack heatmap">
+                        <div class="mc-card-title">Building A <span class="mc-card-sub">Phase 1</span></div>
+                        <div class="mc-card-voltage">480 VAC 3-phase 2N</div>
+                        <div class="mc-card-grid">
+                            <div><span class="lbl">PUE</span><span class="val" id="mc-card-a-pue">&mdash;</span></div>
+                            <div><span class="lbl">IT</span><span class="val" id="mc-card-a-mw">&mdash;</span></div>
+                            <div><span class="lbl">Racks</span><span class="val" id="mc-card-a-racks">&mdash;</span></div>
+                            <div><span class="lbl">Anom</span><span class="val mc-anom-val" id="mc-card-a-anom">0</span></div>
+                        </div>
+                        <div class="mc-card-state" id="mc-card-a-state">HEALTHY</div>
+                    </div>
+                    <div class="mc-overlay-card" id="mc-card-b" data-building="building_b" data-state="healthy" hidden
+                         role="button" tabindex="0" aria-label="Drill into Building B - open the rack heatmap">
+                        <div class="mc-card-title">Building B <span class="mc-card-sub">Phase 1</span></div>
+                        <div class="mc-card-voltage">480 VAC 3-phase 2N</div>
+                        <div class="mc-card-grid">
+                            <div><span class="lbl">PUE</span><span class="val" id="mc-card-b-pue">&mdash;</span></div>
+                            <div><span class="lbl">IT</span><span class="val" id="mc-card-b-mw">&mdash;</span></div>
+                            <div><span class="lbl">Racks</span><span class="val" id="mc-card-b-racks">&mdash;</span></div>
+                            <div><span class="lbl">Anom</span><span class="val mc-anom-val" id="mc-card-b-anom">0</span></div>
+                        </div>
+                        <div class="mc-card-state" id="mc-card-b-state">HEALTHY</div>
+                    </div>
+                    <div class="mc-overlay-card mc-overlay-card-design" id="mc-card-d" data-building="building_d" hidden
+                         role="button" tabindex="0" aria-label="Drill into Building D - open Tech Assist">
+                        <div class="mc-card-title">Building D <span class="mc-card-sub mc-card-sub-design">design</span></div>
+                        <div class="mc-card-voltage">800 VDC unipolar TN-S</div>
+                        <div class="mc-card-grid">
+                            <div><span class="lbl">PUE tgt</span><span class="val" id="mc-card-d-pue">1.15</span></div>
+                            <div><span class="lbl">IT tgt</span><span class="val">50 MW</span></div>
+                            <div><span class="lbl">Racks tgt</span><span class="val">250</span></div>
+                            <div><span class="lbl">GB300</span><span class="val">NVL144</span></div>
+                        </div>
+                        <div class="mc-card-state mc-card-state-design">DESIGN</div>
+                    </div>
+                    <div class="mc-overlay-card mc-overlay-card-yard" id="mc-card-yard" data-building="yard" hidden
+                         role="button" tabindex="0" aria-label="Drill into the Yard - open Site Topology">
+                        <!-- DC-EPMS-078: closed design (config/power_plant.yml, ADR-013);
+                             fenced by tests/test_mc_yard_card.py. Static design basis,
+                             not live state. -->
+                        <div class="mc-card-title">Yard <span class="mc-card-sub">paths A/B</span></div>
+                        <div class="mc-card-voltage">27.5 kV utility &middot; 13.8 kV gen, 9 per path</div>
+                        <div class="mc-card-grid">
+                            <div><span class="lbl">Util</span><span class="val" data-yard="utility-kv">27.5 kV</span></div>
+                            <div><span class="lbl">Xfer</span><span class="val" data-yard="transfer">52-U/GM</span></div>
+                            <div><span class="lbl">Gens</span><span class="val" data-yard="gens">18&times; 2.75 MW</span></div>
+                            <div><span class="lbl">Cool</span><span class="val">3 chiller</span></div>
+                        </div>
+                        <div class="mc-card-state mc-card-state-design">DESIGN BASIS</div>
+                    </div>
+                </div>
+                <!-- Hover tooltip -->
+                <div class="mc-tooltip" id="mc-tooltip" hidden></div>
+                <!-- FPS HUD -->
+                <div class="mc-fps-hud" id="mc-fps-hud">
+                    <span class="mc-fps-lbl">FPS</span>
+                    <span class="mc-fps-val" id="mc-fps-val">&mdash;</span>
+                    <span class="mc-fps-sep">|</span>
+                    <span class="mc-fps-lbl">draw</span>
+                    <span class="mc-fps-val" id="mc-draw-val">&mdash;</span>
+                    <span class="mc-fps-sep">|</span>
+                    <span class="mc-fps-lbl">tris</span>
+                    <span class="mc-fps-val" id="mc-tris-val">&mdash;</span>
+                </div>
+                <div class="mc-status" id="mc-status">booting&hellip;</div>
+                <!-- Transition fade overlay -->
+                <div class="mc-transition-fade" id="mc-transition-fade" hidden></div>
+            </div>
 
             <!-- Site Health Index card (Day 4) -->
             <div class="shi-panel" id="shi-panel">
@@ -359,6 +446,77 @@
                     <span class="pue-footer-note">Computed by <code>physics/pue.py</code>; first-law cross-check residual must stay below 5 % for audit-grade. Targets per ADR-004.</span>
                 </div>
             </div>
+
+            <!-- P3-B band 2: capability tiles, one per program domain. Each
+                 link opens the screen that shows the work. Copy fenced by
+                 tests/test_home_overview.py. Network is left out until the
+                 IT and network layer exists (roadmap P5). -->
+            <section class="home-band home-capabilities" id="home-capabilities" aria-labelledby="home-cap-title">
+                <div class="home-band-head">
+                    <h3 id="home-cap-title">What this platform covers</h3>
+                    <span class="home-band-note">Each card opens the screen that shows it.</span>
+                </div>
+                <div class="home-tiles">
+                    <article class="home-tile" data-home-tile="electrical">
+                        <div class="home-tile-domain">Electrical and electromechanical</div>
+                        <p class="home-tile-text">2N power from the 27.5 kV utility and the 13.8 kV generator bus down to the racks: transfer switching, UPS banks and supervised device control.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="power">Power &amp; UPS</button>
+                            <button type="button" class="home-tile-link" data-home-go="device-control">Power Controls</button>
+                        </div>
+                    </article>
+                    <article class="home-tile" data-home-tile="cooling">
+                        <div class="home-tile-domain">Direct liquid cooling</div>
+                        <p class="home-tile-text">DLC loop with CDUs and heat rejection on a live P&amp;ID, plus a rack inlet temperature heatmap for the halls.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="cooling">Cooling (DLC)</button>
+                            <button type="button" class="home-tile-link" data-home-go="rack-heatmap">Rack Heatmap</button>
+                        </div>
+                    </article>
+                    <article class="home-tile" data-home-tile="bms">
+                        <div class="home-tile-domain">Automation and BMS</div>
+                        <p class="home-tile-text">BACnet and Modbus tag namespace. Writes need a facility manager session and every write is audited.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="bms">BMS Connector</button>
+                        </div>
+                    </article>
+                    <article class="home-tile" data-home-tile="ot">
+                        <div class="home-tile-domain">OT cybersecurity</div>
+                        <p class="home-tile-text">Self-checks of this platform against IEC 62443 principles, including which handlers can switch equipment. Open findings stay visible.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="ot-security">OT Security</button>
+                        </div>
+                    </article>
+                    <article class="home-tile" data-home-tile="emergency">
+                        <div class="home-tile-domain">Emergency operations</div>
+                        <p class="home-tile-text">13 timed switching drills with scoring, an EOP and MOP library, and a LOTO auditor that checks each isolation against six safety pillars.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="mops">MOPs &amp; EOPs</button>
+                            <button type="button" class="home-tile-link" data-home-go="loto">LOTO Auditor</button>
+                        </div>
+                    </article>
+                    <article class="home-tile" data-home-tile="design">
+                        <div class="home-tile-domain">Design <span class="mc-tag mc-tag-sim">Design concept</span></div>
+                        <p class="home-tile-text">Building D: 250 GB300 racks on 800 VDC unipolar TN-S, sized end to end and shown as a 3D hall.</p>
+                        <div class="home-tile-links">
+                            <button type="button" class="home-tile-link" data-home-go="hall-3d">3D Hall</button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- P3-B band 3: call to action. Opens Power & UPS with the drill
+                 selected; it never starts the drill (a start resets the shared
+                 plant and needs a FACILITY_MANAGER session). -->
+            <section class="home-band home-drill" id="home-drill" aria-labelledby="home-drill-title">
+                <div class="home-drill-copy">
+                    <div class="home-drill-eyebrow">Emergency drill</div>
+                    <h3 id="home-drill-title">Run DRILL-01: utility loss on path A</h3>
+                    <p class="home-drill-text">The 27.5 kV feed of path A is lost and UPS bank A carries the IT load on battery. Start the generator bus and close 52-GM before the battery runs out. The drill is timed and scored, and the result is written to the ledger.</p>
+                    <div class="home-drill-note">Starting a drill resets the shared simulated plant and needs a facility manager session.</div>
+                </div>
+                <button type="button" class="btn home-drill-btn" data-home-drill="DRILL-01">Open DRILL-01 in Power &amp; UPS</button>
+            </section>
 
             <div class="agent-panel">
                 <div class="agent-header">
@@ -2426,90 +2584,6 @@
                  - Raycaster click → smooth zoom transition + drill-down
                    (#rack-heatmap?path=A, etc.)
                  Driven by frontend/assets/js/views/mission_control.js. -->
-            <div class="view" id="view-mission-control" hidden>
-                <div class="view-hdr">
-                    <h2>Mission Control <span class="mc-tag mc-tag-sim" title="Every value on this view comes from the in-process simulator or the design model; no field equipment is connected.">Simulated</span></h2>
-                    <div class="view-sub">
-                        A3-Alpha Toronto Area · Path C2 · 67 MW total · Tier IV 2N ·
-                        Click any building to drill into its details.
-                        <span class="mc-rack-note" id="mc-rack-note">Rack counts: racks modelled in the site model.</span>
-                    </div>
-                </div>
-                <div class="mc-canvas-wrap" id="mc-canvas-wrap">
-                    <canvas id="mc-canvas" class="mc-canvas" role="img"
-                            aria-label="Isometric 3D view of the A3-Alpha facility - Buildings A, B, D and the utility Yard. Use the building cards to inspect each."></canvas>
-                    <!-- Glassmorphism overlay cards (positioned by JS each frame) -->
-                    <div class="mc-overlay-layer" id="mc-overlay-layer">
-                        <div class="mc-overlay-card" id="mc-card-a" data-building="building_a" data-state="healthy" hidden
-                             role="button" tabindex="0" aria-label="Drill into Building A - open the rack heatmap">
-                            <div class="mc-card-title">Building A <span class="mc-card-sub">Phase 1</span></div>
-                            <div class="mc-card-voltage">480 VAC trif&aacute;sico 2N</div>
-                            <div class="mc-card-grid">
-                                <div><span class="lbl">PUE</span><span class="val" id="mc-card-a-pue">&mdash;</span></div>
-                                <div><span class="lbl">IT</span><span class="val" id="mc-card-a-mw">&mdash;</span></div>
-                                <div><span class="lbl">Racks</span><span class="val" id="mc-card-a-racks">&mdash;</span></div>
-                                <div><span class="lbl">Anom</span><span class="val mc-anom-val" id="mc-card-a-anom">0</span></div>
-                            </div>
-                            <div class="mc-card-state" id="mc-card-a-state">HEALTHY</div>
-                        </div>
-                        <div class="mc-overlay-card" id="mc-card-b" data-building="building_b" data-state="healthy" hidden
-                             role="button" tabindex="0" aria-label="Drill into Building B - open the rack heatmap">
-                            <div class="mc-card-title">Building B <span class="mc-card-sub">Phase 1</span></div>
-                            <div class="mc-card-voltage">480 VAC trif&aacute;sico 2N</div>
-                            <div class="mc-card-grid">
-                                <div><span class="lbl">PUE</span><span class="val" id="mc-card-b-pue">&mdash;</span></div>
-                                <div><span class="lbl">IT</span><span class="val" id="mc-card-b-mw">&mdash;</span></div>
-                                <div><span class="lbl">Racks</span><span class="val" id="mc-card-b-racks">&mdash;</span></div>
-                                <div><span class="lbl">Anom</span><span class="val mc-anom-val" id="mc-card-b-anom">0</span></div>
-                            </div>
-                            <div class="mc-card-state" id="mc-card-b-state">HEALTHY</div>
-                        </div>
-                        <div class="mc-overlay-card mc-overlay-card-design" id="mc-card-d" data-building="building_d" hidden
-                             role="button" tabindex="0" aria-label="Drill into Building D - open Tech Assist">
-                            <div class="mc-card-title">Building D <span class="mc-card-sub mc-card-sub-design">design</span></div>
-                            <div class="mc-card-voltage">800 VDC unipolar TN-S</div>
-                            <div class="mc-card-grid">
-                                <div><span class="lbl">PUE tgt</span><span class="val" id="mc-card-d-pue">1.15</span></div>
-                                <div><span class="lbl">IT tgt</span><span class="val">50 MW</span></div>
-                                <div><span class="lbl">Racks tgt</span><span class="val">250</span></div>
-                                <div><span class="lbl">GB300</span><span class="val">NVL144</span></div>
-                            </div>
-                            <div class="mc-card-state mc-card-state-design">DESIGN</div>
-                        </div>
-                        <div class="mc-overlay-card mc-overlay-card-yard" id="mc-card-yard" data-building="yard" hidden
-                             role="button" tabindex="0" aria-label="Drill into the Yard - open Site Topology">
-                            <!-- DC-EPMS-078: closed design (config/power_plant.yml, ADR-013);
-                                 fenced by tests/test_mc_yard_card.py. Static design basis,
-                                 not live state. -->
-                            <div class="mc-card-title">Yard <span class="mc-card-sub">paths A/B</span></div>
-                            <div class="mc-card-voltage">27.5 kV utility &middot; 13.8 kV gen, 9 per path</div>
-                            <div class="mc-card-grid">
-                                <div><span class="lbl">Util</span><span class="val" data-yard="utility-kv">27.5 kV</span></div>
-                                <div><span class="lbl">Xfer</span><span class="val" data-yard="transfer">52-U/GM</span></div>
-                                <div><span class="lbl">Gens</span><span class="val" data-yard="gens">18&times; 2.75 MW</span></div>
-                                <div><span class="lbl">Cool</span><span class="val">3 chiller</span></div>
-                            </div>
-                            <div class="mc-card-state mc-card-state-design">DESIGN BASIS</div>
-                        </div>
-                    </div>
-                    <!-- Hover tooltip -->
-                    <div class="mc-tooltip" id="mc-tooltip" hidden></div>
-                    <!-- FPS HUD -->
-                    <div class="mc-fps-hud" id="mc-fps-hud">
-                        <span class="mc-fps-lbl">FPS</span>
-                        <span class="mc-fps-val" id="mc-fps-val">&mdash;</span>
-                        <span class="mc-fps-sep">|</span>
-                        <span class="mc-fps-lbl">draw</span>
-                        <span class="mc-fps-val" id="mc-draw-val">&mdash;</span>
-                        <span class="mc-fps-sep">|</span>
-                        <span class="mc-fps-lbl">tris</span>
-                        <span class="mc-fps-val" id="mc-tris-val">&mdash;</span>
-                    </div>
-                    <div class="mc-status" id="mc-status">booting&hellip;</div>
-                    <!-- Transition fade overlay -->
-                    <div class="mc-transition-fade" id="mc-transition-fade" hidden></div>
-                </div>
-            </div>
 </section>
 
         <aside class="panel-side">
@@ -2541,7 +2615,7 @@
     </main>
 
     <footer class="app-footer">
-        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.18.0</span></div>
+        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.19.0</span></div>
         <div class="footer-item">© A-Cubed Semiconductor</div>
         <div style="flex:1"></div>
         <div class="footer-item" data-demo-chrome="footer-telemetry">SSE telemetry: 5s · Incidents: 10s · Health: 15s</div>
@@ -2552,7 +2626,7 @@
 <!-- ROADMAP V11 T2.1 CLOSED: the app.js IIFE monolith has been fully
      dismantled into ES modules (core/ + views/). The single entry point
      is main.js; core/bootstrap.js carries the former IIFE's router glue. -->
-<script type="module" src="/assets/js/main.js?v=s67"></script>
+<script type="module" src="/assets/js/main.js?v=s68"></script>
 
 </body>
 </html>

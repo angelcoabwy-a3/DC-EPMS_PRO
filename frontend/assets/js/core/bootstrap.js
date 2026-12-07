@@ -185,6 +185,20 @@ function renderPlaceholder(routeKey) {
     });
 }
 
+// P3-B: a retired route (e.g. #mission-control) lands on its canonical
+// view; rewrite the hash so the address bar names the view on screen.
+function _normaliseAliasHash(routeKey) {
+    const r = window.__epmsRouter;
+    if (!r || typeof r.resolveRoute !== 'function') return;
+    const canon = r.resolveRoute(routeKey);
+    if (!canon || canon === routeKey) return;
+    if (window.location.hash !== `#${routeKey}`) return;
+    if (typeof window !== 'undefined' && window.happyDOM) return;
+    try {
+        window.history.replaceState(null, '', `#${canon}`);
+    } catch (_) { /* best-effort */ }
+}
+
 // ── Navigation ─────────────────────────────────────────────────────
 function navigateTo(routeKey) {
     if (!routeKey) routeKey = 'overview';
@@ -198,6 +212,7 @@ function navigateTo(routeKey) {
     // registered route to it and return. After T2.1 closed, this covers
     // every view except `maintenance` + the `placeholder` stubs.
     if (window.__epmsRouter && window.__epmsRouter.isRegistered(routeKey)) {
+        _normaliseAliasHash(routeKey);
         window.__epmsRouter.navigateTo(routeKey);
         return;
     }

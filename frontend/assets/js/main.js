@@ -51,6 +51,7 @@ import { initBmsView } from './views/bms.js';
 import { initLotoView } from './views/loto.js';
 import { initTopologyView } from './views/topology.js';
 import { initOverviewView } from './views/overview.js';
+import { initHomeView } from './views/home.js';
 import { initOptimizerView } from './views/optimizer.js';
 import { initProceduresView } from './views/procedures.js';
 import { initQuantumView } from './views/quantum.js';
@@ -132,6 +133,8 @@ initTopologyView();
 // Overview / landing dashboard — T2.1 Vector 4b: the final view out
 // of the IIFE monolith (health, KPIs, PUE chart, agent chat, SHI)
 initOverviewView();
+// P3-B: Facility Overview bands (capability tiles + DRILL-01 call to action).
+initHomeView();
 // Epic 2 Batch 2.D — Optimizer HMI: lists the proactive-edge-agent
 // proposal queue + approve/reject under SME_L6 RBAC. Routes through
 // sanitizeHTML for the LLM-authored narratives (S-SEC-01).

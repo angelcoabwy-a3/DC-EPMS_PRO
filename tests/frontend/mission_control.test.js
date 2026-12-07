@@ -227,17 +227,18 @@ describe('B6 — mission_control breadcrumb', () => {
         const crumb = document.getElementById('mc-breadcrumb');
         expect(crumb).not.toBeNull();
         expect(crumb.hasAttribute('hidden')).toBe(false);
-        expect(crumb.textContent).toContain('Mission Control');
+        // P3-B: the campus lives on the home, so the trail starts there.
+        expect(crumb.textContent).toContain('Facility Overview');
         expect(crumb.textContent).toContain('Building A');
         expect(crumb.textContent).toContain('Rack Heatmap');
     });
 
-    it('the home segment navigates back to mission-control and dismisses', () => {
+    it('the home segment navigates back to the Facility Overview and dismisses', () => {
         let homeClicks = 0;
         document.body.innerHTML =
             '<button class="nav-item" data-route="site_topology"></button>'
-            + '<button class="nav-item" data-route="mission-control"></button>';
-        document.querySelector('[data-route="mission-control"]')
+            + '<button class="nav-item" data-route="overview"></button>';
+        document.querySelector('[data-route="overview"]')
             .addEventListener('click', () => { homeClicks += 1; });
         __mc_test__.injectScene({ buildings: [
             { id: 'yard', displayName: 'Yard · A3-Alpha · Path C2' },

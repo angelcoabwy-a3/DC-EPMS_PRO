@@ -27,7 +27,7 @@
 
 import * as THREE from '/assets/vendor/three.module.min.js';
 import { subscribe, setState } from '../core/state.js';
-import { registerRoute } from '../core/router.js';
+import { registerAlias } from '../core/router.js';
 import { escapeHTML } from '../core/sanitize.js';
 
 const API_BASE = '';
@@ -410,8 +410,35 @@ function _hudApplyLayout() {
 }
 
 // ─── Drag and drop (pointer-capture based) ─────────────────────────
+// P3-B: a press that does not travel is a tap and drills into the
+// building (mouse, pen or touch). Before this the cards drilled only
+// from the keyboard; a mouse press always started a drag.
+const TAP_SLOP_PX = 6;
+let _tapStart = null;
+
+// Phone layout (app.css): the cards sit in a static grid, no drag.
+function _hudIsStatic() {
+    return !!_overlayLayer && typeof getComputedStyle === 'function'
+        && getComputedStyle(_overlayLayer).position === 'static';
+}
+
+function _hudTapDrill(e) {
+    const t = _tapStart;
+    _tapStart = null;
+    if (!t || !e || e.type !== 'pointerup') return false;
+    if (Math.hypot((e.clientX ?? 0) - t.x, (e.clientY ?? 0) - t.y) > TAP_SLOP_PX) return false;
+    const route = DRILL_TARGETS[t.id];
+    if (!route) return false;
+    _drillTo(t.id, route);
+    const b = _buildings.find((x) => x.id === t.id);
+    if (b && b.mesh) _animateDrillDown(b.mesh);
+    return true;
+}
+
 function _hudOnPointerDown(e, buildingId, cardEl) {
     if (e.button !== undefined && e.button !== 0) return;   // primary button only
+    _tapStart = { id: buildingId, x: e.clientX ?? 0, y: e.clientY ?? 0 };
+    if (_hudIsStatic()) return;   // phone grid: tap only, let the page scroll
     const wrap = document.getElementById('mc-canvas-wrap');
     if (!wrap || !_panelLayout) return;
     const wrapRect = wrap.getBoundingClientRect();
@@ -443,6 +470,14 @@ function _hudOnPointerDrag(e) {
 }
 
 function _hudOnPointerUp(e) {
+    if (_hudTapDrill(e)) {
+        if (_hudDrag) {
+            _hudDrag.cardEl.classList.remove('is-dragging');
+            try { _hudDrag.cardEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+            _hudDrag = null;
+        }
+        return;
+    }
     if (!_hudDrag) return;
     _hudDrag.cardEl.classList.remove('is-dragging');
     try { _hudDrag.cardEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
@@ -697,9 +732,19 @@ function _applyLiveDataToCards() {
 }
 
 // ─── Render loop ─────────────────────────────────────────────────
+// P3-B: the campus now sits on the home view, so it boots on every
+// session. Do not spend GPU time while the home is not on screen (other
+// route active, or the tab in the background).
+function _campusVisible() {
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    const wrap = document.getElementById('mc-canvas-wrap');
+    return !!wrap && wrap.clientWidth > 0 && !wrap.closest('.view[hidden]');
+}
+
 function _tick(ts) {
     _rafId = requestAnimationFrame(_tick);
     if (!_renderer || !_scene || !_camera) return;
+    if (!_campusVisible()) { _lastFrameTs = 0; return; }
 
     const dt = _lastFrameTs ? (ts - _lastFrameTs) / 1000 : 0.016;
     _lastFrameTs = ts;
@@ -780,6 +825,12 @@ const DRILL_TARGETS = {
     building_d:  'power',
 };
 
+// P3-B: the campus lives on the home (Facility Overview); the old
+// Mission Control route is an alias kept for bookmarks.
+const HOME_ROUTE = 'overview';
+const HOME_LABEL = 'Facility Overview';
+const LEGACY_ROUTE = 'mission-control';
+
 const ROUTE_LABELS = {
     'site_topology': 'Site Topology',
     'rack-heatmap': 'Rack Heatmap',
@@ -797,8 +848,8 @@ function _navigateTo(route) {
 
 // ─── Breadcrumb (Batch 6) ────────────────────────────────────────
 // Drill-down trail that SURVIVES the navigation: it lives on
-// document.body, not inside #view-mission-control. The first
-// segment is a button back to Mission Control; any MANUAL nav-item
+// document.body, not inside the home view. The first
+// segment is a button back to the Facility Overview; any MANUAL nav-item
 // click breaks the trail and dismisses it (wired in init via a
 // delegated listener — note _drillTo shows the crumb AFTER its own
 // _navigateTo click, so programmatic drills never self-dismiss).
@@ -817,7 +868,7 @@ function _showBreadcrumb(buildingId, route) {
         el.addEventListener('click', (e) => {
             if (e.target.closest('[data-mc-home]')) {
                 _hideBreadcrumb();
-                _navigateTo('mission-control');
+                _navigateTo(HOME_ROUTE);
             }
         });
     }
@@ -825,7 +876,7 @@ function _showBreadcrumb(buildingId, route) {
     const building = escapeHTML((b && b.displayName) ? b.displayName.split('·')[0].trim() : buildingId);
     const target = escapeHTML(ROUTE_LABELS[route] || route);
     el.innerHTML =
-        `<button type="button" class="mc-crumb mc-crumb-home" data-mc-home="1">🛰 Mission Control</button>`
+        `<button type="button" class="mc-crumb mc-crumb-home" data-mc-home="1">${HOME_LABEL}</button>`
         + `<span class="mc-crumb-sep">▸</span><span class="mc-crumb">${building}</span>`
         + `<span class="mc-crumb-sep">▸</span><span class="mc-crumb mc-crumb-here">${target}</span>`;
     el.removeAttribute('hidden');
@@ -933,7 +984,10 @@ function _resize() {
     const wrap = document.getElementById('mc-canvas-wrap');
     if (!wrap) return;
     const w = wrap.clientWidth;
-    const h = wrap.clientHeight || 540;
+    // P3-B: size from the canvas box. On phones the wrap also holds the
+    // building cards below the scene, so its height is not the scene's.
+    const canvasEl = document.getElementById('mc-canvas');
+    const h = (canvasEl && canvasEl.clientHeight) || wrap.clientHeight || 540;
     // The view is hidden (display:none -> clientWidth 0). Resizing now
     // would build a degenerate OrthographicCamera (left===right) and
     // poison the HUD projection with NaN. Skip until the view is shown.
@@ -971,7 +1025,7 @@ async function _boot() {
         _renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         _renderer.setClearColor(0x0B0D10, 1);
         const w = wrap.clientWidth;
-        const h = wrap.clientHeight || 540;
+        const h = canvas.clientHeight || wrap.clientHeight || 540;
         _renderer.setSize(w, h, false);
 
         const built = _buildScene(w, h);
@@ -1025,25 +1079,30 @@ function _stop() {
 }
 
 // ─── Routing (LOTO pattern) ─────────────────────────────────────
+// P3-B: views/overview.js owns the home route and announces each
+// activation with epms:home-activated; the campus boots on the first
+// one and refreshes on the next ones. #mission-control stays valid
+// through a router alias.
+let _booted = false;
+function _onHomeActivated() {
+    if (!_booted) {
+        _booted = true;
+        _boot();
+    } else {
+        _resize();
+        _fetchLiveData();
+    }
+}
+
 function _wireRouting() {
-    // T2.2: declarative registry (replaces the setTimeout(0) LOTO race).
-    registerRoute('mission-control', {
-        viewId: 'view-mission-control',
-        activate: ({ firstActivation }) => {
-            if (firstActivation) {
-                _boot();
-            } else {
-                _resize();
-                _fetchLiveData();
-            }
-        },
-    });
+    registerAlias(LEGACY_ROUTE, HOME_ROUTE);
+    document.addEventListener('epms:home-activated', _onHomeActivated);
 }
 
 export function initMissionControlView() {
     if (_initialized) return;
-    if (!document.getElementById('view-mission-control')) {
-        console.warn('[mission_control] view block not in DOM');
+    if (!document.getElementById('mc-canvas-wrap')) {
+        console.warn('[mission_control] campus block not in DOM');
         return;
     }
     _wireRouting();
@@ -1054,7 +1113,7 @@ export function initMissionControlView() {
         if (e.target.closest('.nav-item')) _hideBreadcrumb();
     });
     _initialized = true;
-    console.log('[mission_control] view ready (B1 production · Tesla Megapack)');
+    console.log('[mission_control] campus ready (home view, P3-B)');
 }
 
 export function stopMissionControl() { _stop(); }
@@ -1081,6 +1140,15 @@ export const __mc_test__ = {
     stop:             _stop,
     DRILL_TARGETS,
     ROUTE_LABELS,
+    HOME_ROUTE,
+    HOME_LABEL,
+    LEGACY_ROUTE,
+    campusVisible:    _campusVisible,
+    hudPointerDown:   _hudOnPointerDown,
+    hudPointerUp:     _hudOnPointerUp,
+    TAP_SLOP_PX,
+    onHomeActivated:  _onHomeActivated,
+    booted:           () => _booted,
 
     // _transitioning flag — read / force
     getTransitioning: () => _transitioning,
@@ -1099,6 +1167,7 @@ export const __mc_test__ = {
 
     // Restore module state between tests
     reset() {
+        _booted = false;
         clearTimeout(_transitionWatchdog);
         _transitionWatchdog = null;
         _transitioning = false;

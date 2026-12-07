@@ -26,8 +26,8 @@
 # =====================================================================
 
 phase_1:
-  description: "Buildings A/B — 118 GB200 NVL72 racks @ 142 kW, 480 VAC trifásico 2N"
-  voltage_class: "480 VAC trifásico 2N"
+  description: "Buildings A/B — 118 GB200 NVL72 racks @ 142 kW, 480 VAC 3-phase 2N"
+  voltage_class: "480 VAC 3-phase 2N"
   ups_topology: "Schneider Galaxy VX online double-conversion"
   rack_count: 118
   rack_kw: 142

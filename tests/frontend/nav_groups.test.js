@@ -16,7 +16,9 @@ const nav = html.slice(html.indexOf('<nav class="panel-nav"'), html.indexOf('</n
 const ROUTES = ['overview', 'scenarios', 'power', 'device-control', 'cooling', 'incidents', 'mops',
     'mop-verify', 'topology', 'bms', 'copilot', 'optimizer', 'procedures-architect', 'quantum',
     'ot-security', 'gemini', 'usd-export', 'site_topology', 'loto', 'maintenance', 'tech-assist',
-    'multi-agent', 'rack-heatmap', 'mission-control', 'hall-3d'];
+    'multi-agent', 'rack-heatmap', 'hall-3d'];
+// P3-B: 'mission-control' left the nav (merged into the home); the
+// router keeps it as an alias of 'overview' (tests/frontend/home_p3b.test.js).
 
 function mountNav() {
     document.body.innerHTML = nav + '</nav>';
@@ -62,8 +64,8 @@ describe('P2-A — markup', () => {
     it('puts Operation first, so shortcuts 1..9 reach the operating views', () => {
         mountNav();
         const first = [...document.querySelectorAll('.nav-item[data-route]')].slice(0, 8).map((e) => e.dataset.route);
-        expect(first).toEqual(['overview', 'mission-control', 'incidents', 'power', 'device-control',
-            'cooling', 'rack-heatmap', 'hall-3d']);
+        expect(first).toEqual(['overview', 'incidents', 'power', 'device-control',
+            'cooling', 'rack-heatmap', 'hall-3d', 'mops']);
     });
 
     it('every class the nav emits has a CSS rule', () => {

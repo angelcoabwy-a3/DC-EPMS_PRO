@@ -21,6 +21,9 @@ import { navigationBlocked, requestLogin } from './auth_gate.js';
 const _routes = new Map();
 // routeIds that have already had their first activation
 const _activated = new Set();
+// P3-B: retired routeId -> canonical routeId (old bookmarks and
+// programmatic links keep working after a view merge).
+const _aliases = new Map();
 
 /**
  * Register an ES-module view's route. Called from the view's
@@ -36,9 +39,28 @@ export function registerRoute(routeId, handler) {
     _routes.set(routeId, handler);
 }
 
+/**
+ * P3-B: keep a retired route working. navigateTo(alias) lands on the
+ * canonical route (same view, same nav highlight, same activate()).
+ * @param {string} alias      the retired data-route value
+ * @param {string} canonical  the route that now owns the view
+ */
+export function registerAlias(alias, canonical) {
+    if (!alias || !canonical || alias === canonical) {
+        console.warn('[router] registerAlias: bad alias', alias, '->', canonical);
+        return;
+    }
+    _aliases.set(alias, canonical);
+}
+
+/** Canonical routeId for a possibly-aliased one (one hop, no chains). */
+export function resolveRoute(routeId) {
+    return _aliases.get(routeId) || routeId;
+}
+
 /** True if routeId is owned by this declarative router. */
 export function isRegistered(routeId) {
-    return _routes.has(routeId);
+    return _routes.has(resolveRoute(routeId));
 }
 
 /**
@@ -50,7 +72,7 @@ export function isRegistered(routeId) {
 export function navigateTo(routeId) {
     // Hackathon demo mode: a disallowed route becomes the default view.
     // guardRoute() is a passthrough when demo mode is off.
-    routeId = guardRoute(routeId);
+    routeId = guardRoute(resolveRoute(routeId));
     const handler = _routes.get(routeId);
     if (!handler) return false;
     // Release R1: no session -> the login view, never the target
@@ -85,6 +107,6 @@ export function navigateTo(routeId) {
  * delegate registered routes to it. Call once from main.js.
  */
 export function initRouter() {
-    window.__epmsRouter = { isRegistered, navigateTo };
+    window.__epmsRouter = { isRegistered, navigateTo, resolveRoute };
     console.log('[router] declarative route registry ready');
 }

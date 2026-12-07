@@ -2087,6 +2087,28 @@ async function _loadTraining() {
     const d = await plantGet('/api/training/drills');
     if (d.ok) _drills = d.data.drills || [];
     await _trainingTick();
+    _applyDrillPreselect();
+}
+
+// P3-B: the home call to action asks for a drill (epms:drill-preselect)
+// right before opening this view. Select it and bring the training
+// panel into view. Never starts it: a start stays a human action.
+let _trPreselect = null;
+function _onDrillPreselect(ev) {
+    const id = ev && ev.detail && ev.detail.drillId;
+    if (typeof id === 'string' && /^DRILL-\d{2}$/.test(id)) _trPreselect = id;
+}
+
+function _applyDrillPreselect() {
+    if (!_trPreselect) return;
+    const id = _trPreselect;
+    _trPreselect = null;
+    if (_trView && _trView.active) return;   // a running drill keeps its selection
+    if (_drills.length && !_drills.some((x) => x.id === id)) return;
+    _trSelected = id;
+    _renderTraining();
+    const el = document.getElementById('pwr-training');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 async function _trainingTick() {
@@ -2586,6 +2608,7 @@ export function initPowerView() {
         return;
     }
     registerRoute('power', { viewId: 'view-power', activate: _activate });
+    document.addEventListener('epms:drill-preselect', _onDrillPreselect);
     // Batch 1: render the registry-driven orthogonal SLD (Phase 1 2N
     // paths + Phase 2 Building D design branch) into .pid-svg.
     _renderFlatSld();
@@ -2658,6 +2681,10 @@ export const __power_test__ = {
     renderAlarms: _renderAlarms,
     loadTraining: _loadTraining,
     trainingTick: _trainingTick,
+    onDrillPreselect: _onDrillPreselect,
+    applyDrillPreselect: _applyDrillPreselect,
+    trSelected: () => _trSelected,
+    setDrills: (list) => { _drills = list; },
     onTrainingClick: _onTrainingClick,
     openFaceplate: _openFaceplate,
     onFaceplateClick: _onFaceplateClick,

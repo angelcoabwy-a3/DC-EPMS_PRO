@@ -783,6 +783,14 @@ function _onOverviewAsk(e) {
     sendAgentQuery(q);
 }
 
+/** P3-B: home activation. Refresh SHI, then tell the campus. */
+function _activateHome(ctx = {}) {
+    fetchSiteHealth();
+    document.dispatchEvent(new CustomEvent('epms:home-activated', {
+        detail: { firstActivation: !!ctx.firstActivation },
+    }));
+}
+
 /** Public entry — called once from main.js at bootstrap. */
 export function initOverviewView() {
     if (_initialized) return;
@@ -812,7 +820,9 @@ export function initOverviewView() {
     _intervals.push(setInterval(fetchSiteHealth, 15000));
 
     // core/router.js owns the route; activate() refreshes SHI on entry.
-    registerRoute('overview', { viewId: 'view-overview', activate: () => fetchSiteHealth() });
+    // P3-B: the home also carries the campus (views/mission_control.js),
+    // which boots / refreshes on epms:home-activated.
+    registerRoute('overview', { viewId: 'view-overview', activate: _activateHome });
     document.addEventListener('epms:overview-ask', _onOverviewAsk);
 
     _initialized = true;
@@ -834,6 +844,7 @@ export const __overview_test__ = {
     pueBands: () => ({ ...state.pueBands }),
     PUE_BANDS_DEFAULT,
     initOverviewView,
+    activateHome: _activateHome,
     refreshLatestKpi,
     loadHistoricalTelemetry,
     kpiPollStarted: () => _kpiPollStarted,

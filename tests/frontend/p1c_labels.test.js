@@ -20,9 +20,11 @@ afterEach(() => {
 });
 
 describe('DC-EPMS-054 — Mission Control carries one provenance label', () => {
-    it('nav entry has no "spike" tag', () => {
-        const item = html.match(/<div class="nav-item" data-route="mission-control">[\s\S]*?<\/div>/)[0];
+    it('nav entry has no "spike" tag (P3-B: the campus is on the home entry)', () => {
+        expect(html).not.toMatch(/data-route="mission-control"/);
+        const item = html.match(/<div class="nav-item[^"]*" data-route="overview">[\s\S]*?<\/div>/)[0];
         expect(item).not.toMatch(/spike/i);
+        expect(item).toContain('Facility Overview');
     });
 
     it('view header says Simulated, not production', () => {

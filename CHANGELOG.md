@@ -13,6 +13,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P3-B (2026-12-07): Facility Overview home; v0.19.0
+
+Base `a61c39d`. Operator decision D1 = A (Mission Control becomes the
+home, with the Overview KPIs merged in).
+
+- **One home view.** `#view-overview` is now the Facility Overview: header
+  with the Simulated tag, the four KPI cards, the campus (the three.js
+  scene and building cards formerly in Mission Control), Site Health
+  Index, PUE per phase, two new bands, the AI CET Assistant and the PUE
+  trend. The Mission Control view and its nav entry are removed; the nav
+  entry "Overview" is renamed "Facility Overview".
+- **Old links keep working.** `core/router.js` gains `registerAlias`;
+  `#mission-control` resolves to `overview` (same view, same nav
+  highlight) and `core/bootstrap.js` rewrites the address bar to
+  `#overview`. The drill breadcrumb now starts at "Facility Overview".
+- **Campus lifecycle.** The scene boots on the first home activation
+  (`epms:home-activated` from `views/overview.js`) and no longer renders
+  while the home is off screen or the tab is in the background.
+- **Band 2, capability tiles.** Six cards mapped to the program domains
+  (electrical and electromechanical, direct liquid cooling, automation and
+  BMS, OT cybersecurity, emergency operations, design), each with buttons
+  that open the screen that shows the work (`views/home.js`). No network
+  tile until the IT and network layer exists (roadmap P5).
+- **Band 3, DRILL-01 call to action.** Opens Power & UPS with DRILL-01
+  selected and the training panel in view (`epms:drill-preselect` in
+  `views/power.js`). It never starts the drill: a start resets the shared
+  plant and needs a FACILITY_MANAGER session.
+- **Building cards drill on a tap.** Before this, the cards drilled only
+  from the keyboard; a mouse press always started a drag. A press that
+  moves less than 6 px now drills; a longer press still drags.
+- **Phones (440 px).** The four building cards sat on top of the scene
+  and of each other. Below 640 px the scene is 240 px tall and the cards
+  form a 2 x 2 grid under it; drag layout, connectors and the debug HUD
+  are desktop-only. The renderer now sizes from the canvas box.
+- English UI: "480 VAC trifásico" on the building cards, the boot
+  splash and the PUE phase label (`config/pue_targets.yml`) now reads
+  "480 VAC 3-phase". The 800 VDC wording is unchanged (unipolar TN-S).
+- Every figure in the new copy is derived from its source in
+  `tests/test_home_overview.py` (drill count, DRILL-01 facts, 27.5 kV and
+  13.8 kV, Building D racks and bus voltage); the call to action is fenced
+  against any `/api/training` call. Frontend fences in
+  `tests/frontend/home_p3b.test.js` (24 tests).
+- **DC-EPMS-086 RESOLVED (found here)**: the drill breadcrumb never left
+  the screen. `.mc-breadcrumb` sets `display: flex`, which beats the
+  browser's `[hidden]` rule, so "dismiss" set the attribute and nothing
+  changed. Added `.mc-breadcrumb[hidden] { display: none; }`.
+- Version 0.19.0; `main.js?v=s68` so browsers fetch the new entry module.
+- Floors (Linux): pytest 2298 passed on legacy and v2 (+8), 3
+  pre-existing optimizer errors; vitest 1053 / 65 files (+24, +1 file).
+- Not measured: fps of the campus on the iPhone and on the G14 (headless
+  SwiftShader only). The campus scene is unchanged and still draws the
+  old yard (DC-EPMS-082, open; rebuilt in P3-C / P4).
+
 ### Polish P3-A (2026-12-07): public landing before sign-in; v0.18.0
 
 Base `4aed025`. Operator decision D4 = A (landing page, login stays
