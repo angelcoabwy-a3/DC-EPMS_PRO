@@ -3646,6 +3646,20 @@ except Exception as e:
     log.error("[BOOT] Building D design model mount failed: %s", e, exc_info=True)
 
 # ==============================================================
+#  ADR-026 -- Campus site plan (read-only, polish P3-C)
+# ==============================================================
+# Lot, setbacks, buildings and plant pads from config/design/site_plan.yml
+# (assumptions, decision D5); generator and BESS counts read from their
+# owners and checked by backend/site_plan.py.
+try:
+    from backend.site_plan import register_site_plan_routes
+
+    register_site_plan_routes(app)
+    log.info("[BOOT] Campus site plan mounted (GET /api/design/site-plan)")
+except Exception as e:
+    log.error("[BOOT] Campus site plan mount failed: %s", e, exc_info=True)
+
+# ==============================================================
 #  Release R3-A / R3-B -- Power plant supervisory control (UPS
 #  blocks, MV transfer controllers, generators, MV bay switching)
 #  and the executable scenario library

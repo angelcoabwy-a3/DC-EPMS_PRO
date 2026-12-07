@@ -13,6 +13,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P3-C (2026-12-07): campus site plan (ADR-026)
+
+Base `541de0c`. Operator decision D5: no real parcel; Claude proposes the
+lot and every dimension is labelled ASSUMPTION.
+
+- **`config/design/site_plan.yml`**: lot 500 x 250 m (12.5 ha), plan north
+  = true north, frontage south, setbacks, clearance rules, footprints of
+  Buildings A, B, C and D, plant pads (27.5 kV and 35 kV substations,
+  chiller plants, diesel storage, parking) and rows of counted equipment.
+  Phase 1 on the west half, Phase 2 on the east half; Building D path A
+  plant north of the building, path B plant south.
+- **No count is typed in the plan.** Each row names its owner:
+  Phase 1 generators from `power_plant.yml` (18), Building D generators
+  from the design model split by path and 13.8 kV bus section (52, four
+  rows of 13), BESS blocks from installed energy / block size (12, 6 per
+  path).
+- **`backend/site_plan.py`** (pure) expands the rows and checks the plan:
+  unique ids, setbacks, pairwise clearances by class, clear space inside
+  each row, counts against their owners, one row per bus section, 2N
+  separation (phase 1: 31 m, phase 2: 101 m, minimum 25 m), A and B
+  footprints against their rooms in `site_model_v2.yml`, Building D
+  against the DH1 rack extent. 12 of 12 checks pass.
+- Read-only route `GET /api/design/site-plan` (ADR-006).
+- **`scripts/render_site_plan.py`** draws the plan to
+  `frontend/assets/img/design/site_plan.svg`; `--check` fails on drift
+  (fenced by a test). The drawing is served but not linked from the UI
+  yet.
+- The validator caught a fault in the first proposal: generator rows at
+  6 m pitch left 2 m between sets against the 3 m rule. Pitch raised to
+  7 m (Phase 1) and 7.5 m (Building D).
+- The landing fence `test_adr_count_matches_docs` failed on the new ADR,
+  as designed; the public count moved from 24 to 25.
+- Not modelled: Building D heat rejection (not sized in ADR-021), roads,
+  fire lanes, drainage, fencing. Clearance rules are placeholders to
+  verify against the zoning by-law, NFPA 37 and NFPA 855; no clause was
+  checked.
+- Floors (Linux): pytest 2314 passed on legacy and v2 (+16), 3
+  pre-existing optimizer errors; vitest 1053 / 65 files (unchanged).
+
 ### Polish P3-B (2026-12-07): Facility Overview home; v0.19.0
 
 Base `a61c39d`. Operator decision D1 = A (Mission Control becomes the

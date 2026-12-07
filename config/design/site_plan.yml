@@ -1,0 +1,165 @@
+# config/design/site_plan.yml
+# A3-Alpha Toronto Area: campus site plan (polish P3-C, ADR-026).
+#
+# Status: DESIGN CONCEPT for a simulated facility. Operator decision
+# D5 (2026-12-07): no real parcel; Claude proposes the lot and every
+# dimension below is an ASSUMPTION unless a source is named. Nothing here
+# is a surveyed site, a zoning approval or a vendor footprint.
+#
+# Units are metres. Plan origin is the south-west lot corner; x runs
+# east, y runs north. A rectangle is {x, y, w, d}: x, y of its south-west
+# corner, w along x, d along y.
+#
+# Counts are NOT typed here when another file owns them. The validator
+# (backend/site_plan.py) checks every row of units against its owner:
+#   Phase 1 generators  config/power_plant.yml (units_per_path x paths)
+#   Building D gensets  backend/design_model.py totals (ADR-021)
+#   Building D BESS     backend/design_model.py totals / block size
+#   Floor areas         config/site_model_v2.yml rooms (A, B)
+version: 1
+site: "A3-Alpha Toronto Area"
+status: "DESIGN CONCEPT (simulated facility); dimensions are assumptions"
+
+lot:
+  w: 500                        # assumption (D5): about 12.5 ha, 31 acres
+  d: 250                        # assumption (D5)
+  plan_north_deg: 0             # assumption: plan north = true north
+  frontage: south               # assumption: public road on the south side
+  setbacks:                     # assumption: verify against the municipal zoning by-law
+    south: 15
+    north: 9
+    east: 9
+    west: 9
+
+rules:                          # minimum clear distances, metres (assumptions)
+  default_clearance: 3          # between any two objects not in the same row
+  generator_to_building: 6      # exhaust and air intake (assumption, verify NFPA 37 edition)
+  bess_to_building: 3           # verify against NFPA 855 and the UL 9540A test report
+  bess_to_generator: 6          # assumption
+  path_separation: 25           # 2N: path A and path B plant of one phase kept apart (assumption)
+
+buildings:
+  - id: building_a
+    label: "Building A"
+    phase: 1
+    rect: {x: 30, y: 70, w: 60, d: 50}
+    floor_area_from: building-a   # site_model_v2 rooms must fit
+  - id: building_b
+    label: "Building B"
+    phase: 1
+    rect: {x: 115, y: 70, w: 60, d: 50}
+    floor_area_from: building-b
+  - id: building_c
+    label: "Building C (NOC, security, offices)"
+    phase: 1
+    rect: {x: 30, y: 22, w: 45, d: 25}
+  - id: building_d
+    label: "Building D (800 VDC hall DH1)"
+    phase: 2
+    rect: {x: 300, y: 90, w: 100, d: 70}
+    hall_from: building_d_design  # the DH1 rack extent must fit
+
+areas:                          # plant pads; not counted equipment
+  - id: utility_sub_p1
+    label: "27.5 kV utility substation (Phase 1)"
+    phase: 1
+    rect: {x: 200, y: 160, w: 45, d: 35}
+  - id: chiller_north
+    label: "Chiller plant north (primary)"
+    phase: 1
+    rect: {x: 200, y: 95, w: 32, d: 22}
+  - id: chiller_south
+    label: "Chiller plant south (N+1 spare)"
+    phase: 1
+    rect: {x: 200, y: 62, w: 22, d: 16}
+  - id: fuel_p1
+    label: "Diesel storage (Phase 1)"
+    phase: 1
+    rect: {x: 200, y: 205, w: 16, d: 10}
+  - id: substation_35kv
+    label: "35 kV substation (Phase 2): 2 utility feeds, step-up 13.8/35 kV"
+    phase: 2
+    rect: {x: 430, y: 90, w: 50, d: 70}
+  - id: parking
+    label: "Parking and entrance"
+    phase: 1
+    rect: {x: 90, y: 18, w: 90, d: 30}
+
+rows:                           # equipment counted unit by unit
+  - id: gen_p1_a
+    label: "Phase 1 generators, path A (2.75 MW, 13.8 kV)"
+    kind: generator
+    phase: 1
+    path: a
+    count_from: phase1_generators_per_path
+    origin: {x: 30, y: 140}
+    unit: {w: 4, d: 14}         # assumption: containerised set
+    pitch: {x: 7, y: 0}         # 3 m clear between sets
+  - id: gen_p1_b
+    label: "Phase 1 generators, path B (2.75 MW, 13.8 kV)"
+    kind: generator
+    phase: 1
+    path: b
+    count_from: phase1_generators_per_path
+    origin: {x: 121, y: 140}
+    unit: {w: 4, d: 14}
+    pitch: {x: 7, y: 0}
+  - id: gen_d_a1
+    label: "Building D generators, path A, bus section 1"
+    kind: generator
+    phase: 2
+    path: a
+    count_from: building_d_generators_per_section
+    origin: {x: 270, y: 222}
+    unit: {w: 4.5, d: 15}       # assumption: containerised 3.2 MW set
+    pitch: {x: 7.5, y: 0}       # 3 m clear between sets
+  - id: gen_d_a2
+    label: "Building D generators, path A, bus section 2"
+    kind: generator
+    phase: 2
+    path: a
+    count_from: building_d_generators_per_section
+    origin: {x: 270, y: 172}
+    unit: {w: 4.5, d: 15}
+    pitch: {x: 7.5, y: 0}
+  - id: gen_d_b1
+    label: "Building D generators, path B, bus section 1"
+    kind: generator
+    phase: 2
+    path: b
+    count_from: building_d_generators_per_section
+    origin: {x: 270, y: 56}
+    unit: {w: 4.5, d: 15}
+    pitch: {x: 7.5, y: 0}
+  - id: gen_d_b2
+    label: "Building D generators, path B, bus section 2"
+    kind: generator
+    phase: 2
+    path: b
+    count_from: building_d_generators_per_section
+    origin: {x: 270, y: 20}
+    unit: {w: 4.5, d: 15}
+    pitch: {x: 7.5, y: 0}
+  - id: bess_d_a
+    label: "Building D BESS, path A (2.5 MWh blocks)"
+    kind: bess
+    phase: 2
+    path: a
+    count_from: building_d_bess_blocks_per_path
+    origin: {x: 410, y: 172}
+    unit: {w: 2.5, d: 9}        # assumption: 2.5 MWh enclosure
+    pitch: {x: 5.5, y: 0}
+  - id: bess_d_b
+    label: "Building D BESS, path B (2.5 MWh blocks)"
+    kind: bess
+    phase: 2
+    path: b
+    count_from: building_d_bess_blocks_per_path
+    origin: {x: 410, y: 62}
+    unit: {w: 2.5, d: 9}
+    pitch: {x: 5.5, y: 0}
+
+notes:
+  - "Building D heat rejection (12.5 MW mechanical, ADR-021) is not placed: the design file does not size it yet."
+  - "Roads, fire lanes, drainage and fencing are not modelled."
+  - "Phase 1 path A and path B generators share one yard north of Buildings A and B; Building D paths A and B sit on opposite sides of the building."

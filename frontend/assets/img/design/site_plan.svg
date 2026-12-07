@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-label="A3-Alpha campus site plan, design concept">
+<rect width="1280" height="820" fill="#0B0D10"/>
+<text x="40" y="30" font-size="18" font-weight="600" fill="#E4E7EB">A3-Alpha Toronto Area: campus site plan</text>
+<text x="40" y="52" font-size="12" fill="#8A93A0">DESIGN CONCEPT, simulated facility. Lot 500 x 250 m (12.5 ha) and every dimension are assumptions (decision D5). Unit counts come from the design model.</text>
+<rect x="40" y="70" width="1200" height="600" fill="#14181D" stroke="#5A6270" stroke-width="1.5"/>
+<rect x="61.6" y="91.6" width="1156.8" height="542.4" fill="none" stroke="#5A6270" stroke-width="1" stroke-dasharray="6 5"/>
+<rect x="520" y="202" width="108" height="84" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="574" y="247.2" text-anchor="middle" font-size="9.5" fill="#8A93A0">27.5 kV utility substation</text>
+<rect x="520" y="389.2" width="76.8" height="52.8" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="558.4" y="418.8" text-anchor="middle" font-size="9.5" fill="#8A93A0">Chiller plant north</text>
+<rect x="520" y="482.8" width="52.8" height="38.4" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="546.4" y="505.2" text-anchor="middle" font-size="9.5" fill="#8A93A0">Chiller plant south</text>
+<rect x="520" y="154" width="38.4" height="24" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="539.2" y="169.2" text-anchor="middle" font-size="9.5" fill="#8A93A0">Diesel storage</text>
+<rect x="1072" y="286" width="120" height="168" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="1132" y="373.2" text-anchor="middle" font-size="9.5" fill="#8A93A0">35 kV substation</text>
+<rect x="256" y="554.8" width="216" height="72" fill="#1C2128" stroke="#5A6270" stroke-width="1.0"/>
+<text x="364" y="594" text-anchor="middle" font-size="9.5" fill="#8A93A0">Parking and entrance</text>
+<rect x="112" y="382" width="144" height="120" fill="#2A313A" stroke="#E4E7EB" stroke-width="1.2"/>
+<text x="184" y="446.3" text-anchor="middle" font-size="13" fill="#E4E7EB">Building A</text>
+<rect x="316" y="382" width="144" height="120" fill="#2A313A" stroke="#E4E7EB" stroke-width="1.2"/>
+<text x="388" y="446.3" text-anchor="middle" font-size="13" fill="#E4E7EB">Building B</text>
+<rect x="112" y="557.2" width="108" height="60" fill="#2A313A" stroke="#E4E7EB" stroke-width="1.2"/>
+<text x="166" y="591.5" text-anchor="middle" font-size="13" fill="#E4E7EB">Building C</text>
+<rect x="760" y="286" width="240" height="168" fill="#1D2A33" stroke="#E4E7EB" stroke-width="1.2"/>
+<text x="880" y="374.3" text-anchor="middle" font-size="13" fill="#E4E7EB">Building D</text>
+<rect x="112" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="128.8" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="145.6" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="162.4" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="179.2" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="196" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="212.8" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="229.6" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="246.4" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="330.4" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="347.2" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="364" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="380.8" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="397.6" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="414.4" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="431.2" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="448" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="464.8" y="300.4" width="9.6" height="33.6" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="688" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="706" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="724" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="742" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="760" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="778" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="796" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="814" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="832" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="850" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="868" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="886" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="904" y="101.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="688" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="706" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="724" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="742" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="760" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="778" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="796" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="814" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="832" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="850" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="868" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="886" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="904" y="221.2" width="10.8" height="36" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="688" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="706" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="724" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="742" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="760" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="778" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="796" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="814" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="832" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="850" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="868" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="886" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="904" y="499.6" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="688" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="706" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="724" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="742" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="760" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="778" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="796" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="814" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="832" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="850" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="868" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="886" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="904" y="586" width="10.8" height="36" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1024" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1037.2" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1050.4" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1063.6" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1076.8" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1090" y="235.6" width="6" height="21.6" fill="#3F8F6B" stroke="#00B8D4" stroke-width="1.0"/>
+<rect x="1024" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1037.2" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1050.4" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1063.6" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1076.8" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<rect x="1090" y="499.6" width="6" height="21.6" fill="#3F8F6B" stroke="#A78BFA" stroke-width="1.0"/>
+<text x="112" y="296.4" font-size="9.5" fill="#8A93A0">GEN A x9</text>
+<text x="330.4" y="296.4" font-size="9.5" fill="#8A93A0">GEN B x9</text>
+<text x="688" y="97.2" font-size="9.5" fill="#8A93A0">GEN A x13</text>
+<text x="688" y="217.2" font-size="9.5" fill="#8A93A0">GEN A x13</text>
+<text x="688" y="495.6" font-size="9.5" fill="#8A93A0">GEN B x13</text>
+<text x="688" y="582" font-size="9.5" fill="#8A93A0">GEN B x13</text>
+<text x="1024" y="231.6" font-size="9.5" fill="#8A93A0">BESS A x6</text>
+<text x="1024" y="495.6" font-size="9.5" fill="#8A93A0">BESS B x6</text>
+<path d="M 1220 78 L 1228 100 L 1220 94 L 1212 100 Z" fill="#E4E7EB"/><text x="1220" y="114" text-anchor="middle" font-size="11" fill="#E4E7EB">N</text>
+<line x1="40" y1="700.0" x2="160" y2="700.0" stroke="#E4E7EB" stroke-width="2"/><text x="168" y="704.0" font-size="11" fill="#E4E7EB">50 m</text>
+<rect x="220" y="694.0" width="14" height="12" fill="#B38A2E" stroke="#00B8D4" stroke-width="1.5"/><text x="240" y="704.0" font-size="11" fill="#E4E7EB">Generator, path A</text>
+<rect x="410" y="694.0" width="14" height="12" fill="#B38A2E" stroke="#A78BFA" stroke-width="1.5"/><text x="430" y="704.0" font-size="11" fill="#E4E7EB">Generator, path B</text>
+<rect x="600" y="694.0" width="14" height="12" fill="#3F8F6B" stroke="#5A6270" stroke-width="1.5"/><text x="620" y="704.0" font-size="11" fill="#E4E7EB">BESS block (2.5 MWh)</text>
+<rect x="790" y="694.0" width="14" height="12" fill="none" stroke="#5A6270" stroke-width="1.5" stroke-dasharray="4 3"/><text x="810" y="704.0" font-size="11" fill="#E4E7EB">Setback line (dashed)</text>
+<text x="40" y="734.0" font-size="11" fill="#8A93A0">Validator (backend/site_plan.py): 12 of 12 checks pass. Not modelled: Building D heat rejection, roads, fire lanes, drainage, fencing.</text>
+<text x="40" y="754.0" font-size="11" fill="#8A93A0">Setbacks and clearances are assumptions to verify against the zoning by-law, NFPA 37 and NFPA 855 editions in force.</text>
+</svg>
