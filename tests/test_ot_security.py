@@ -47,25 +47,43 @@ def _hardened_facts() -> dict:
             "jwt_secret_from_env": True,
             "user_store_ready": True,
             "users": [
-                {"username": "manager", "role": "FACILITY_MANAGER", "password_source": "environment"},
+                {
+                    "username": "manager",
+                    "role": "FACILITY_MANAGER",
+                    "password_source": "environment",
+                },
                 {"username": "operator", "role": "L1_OPERATOR", "password_source": "environment"},
             ],
         },
         "ledger": {
-            "available": True, "verified": True, "divergence_index": None,
-            "reason": None, "key_version": 1, "hmac_key_from_env": True,
-            "persistence": "postgres", "total_entries": 12,
+            "available": True,
+            "verified": True,
+            "divergence_index": None,
+            "reason": None,
+            "key_version": 1,
+            "hmac_key_from_env": True,
+            "persistence": "postgres",
+            "total_entries": 12,
         },
         "bms": {
-            "available": True, "total_tags": 62, "writable_tags": 21,
+            "available": True,
+            "total_tags": 62,
+            "writable_tags": 21,
             "by_protocol": {"BACnet": 55, "Modbus": 7},
             "writable_by_protocol": {"BACnet": 21},
-            "audit_total": 3, "audit_denied": 1, "audit_accepted": 2, "audit_recent": [],
+            "audit_total": 3,
+            "audit_denied": 1,
+            "audit_accepted": 2,
+            "audit_recent": [],
         },
         "edge": {
-            "available": True, "channel_count": 4, "batches_accepted": 7,
-            "envelopes_accepted": 28, "envelopes_rejected": 0,
-            "last_ingest_ts": 1794600000.0, "device_authenticated": False,
+            "available": True,
+            "channel_count": 4,
+            "batches_accepted": 7,
+            "envelopes_accepted": 28,
+            "envelopes_rejected": 0,
+            "last_ingest_ts": 1794600000.0,
+            "device_authenticated": False,
         },
         "monitoring": {"traffic_inspection": False, "zones_and_conduits_modelled": False},
     }
@@ -88,8 +106,15 @@ class TestEvaluateChecksHardened:
 
     def test_hardened_posture_passes_every_configurable_control(self):
         checks = _by_id(evaluate_checks(_hardened_facts()))
-        for cid in ("OT-AUTH-01", "OT-AUTH-02", "OT-AUTH-03",
-                    "OT-AUD-01", "OT-AUD-02", "OT-AUD-03", "OT-DEV-02"):
+        for cid in (
+            "OT-AUTH-01",
+            "OT-AUTH-02",
+            "OT-AUTH-03",
+            "OT-AUD-01",
+            "OT-AUD-02",
+            "OT-AUD-03",
+            "OT-DEV-02",
+        ):
             assert checks[cid]["status"] == "pass", cid
             assert checks[cid]["severity"] is None
             assert checks[cid]["remediation"] == ""
@@ -108,8 +133,15 @@ class TestEvaluateChecksHardened:
 
     def test_every_check_has_the_full_shape_and_a_reference(self):
         for c in evaluate_checks(_hardened_facts()):
-            assert set(c) == {"id", "status", "severity", "title", "detail",
-                              "reference", "remediation"}
+            assert set(c) == {
+                "id",
+                "status",
+                "severity",
+                "title",
+                "detail",
+                "reference",
+                "remediation",
+            }
             assert c["status"] in {"pass", "fail", "info"}
             assert c["reference"].startswith("IEC 62443-3-3 SR ")
             assert c["title"]
@@ -172,8 +204,14 @@ class TestEvaluateChecksFailures:
         facts = _hardened_facts()
         facts["ledger"].update(hmac_key_from_env=False, key_version=0, persistence="memory")
         checks = _by_id(evaluate_checks(facts))
-        assert (checks["OT-AUD-02"]["status"], checks["OT-AUD-02"]["severity"]) == ("fail", "medium")
-        assert (checks["OT-AUD-03"]["status"], checks["OT-AUD-03"]["severity"]) == ("fail", "medium")
+        assert (checks["OT-AUD-02"]["status"], checks["OT-AUD-02"]["severity"]) == (
+            "fail",
+            "medium",
+        )
+        assert (checks["OT-AUD-03"]["status"], checks["OT-AUD-03"]["severity"]) == (
+            "fail",
+            "medium",
+        )
 
     def test_missing_ledger_is_high_and_skips_dependent_checks(self):
         facts = _hardened_facts()
@@ -220,9 +258,13 @@ class TestSummarise:
 
     def test_no_failures_means_no_worst_severity(self):
         s = summarise([{"status": "pass", "severity": None}, {"status": "info", "severity": None}])
-        assert s == {"failed": 0, "passed": 1, "info": 1,
-                     "by_severity": {"critical": 0, "high": 0, "medium": 0, "low": 0},
-                     "worst_severity": None}
+        assert s == {
+            "failed": 0,
+            "passed": 1,
+            "info": 1,
+            "by_severity": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+            "worst_severity": None,
+        }
 
 
 @pytest.fixture
@@ -249,11 +291,11 @@ class TestPostureEndpoint:
         assert body["schema"] == "ot_security_posture_v1"
         assert body["disclaimer"] == DISCLAIMER
         checks = {c["id"]: c for c in body["checks"]}
-        assert checks["OT-AUTH-01"]["status"] == "fail"       # gate off
-        assert checks["OT-AUTH-02"]["status"] == "fail"       # ephemeral secret
-        assert checks["OT-AUTH-03"]["status"] == "fail"       # repo defaults
-        assert checks["OT-AUD-01"]["status"] == "pass"        # empty chain verifies
-        assert checks["OT-AUD-03"]["status"] == "fail"        # in memory
+        assert checks["OT-AUTH-01"]["status"] == "fail"  # gate off
+        assert checks["OT-AUTH-02"]["status"] == "fail"  # ephemeral secret
+        assert checks["OT-AUTH-03"]["status"] == "fail"  # repo defaults
+        assert checks["OT-AUD-01"]["status"] == "pass"  # empty chain verifies
+        assert checks["OT-AUD-03"]["status"] == "fail"  # in memory
         assert checks["OT-NET-01"]["status"] == "fail"
         facts = body["facts"]
         assert facts["access"]["gate_enabled"] is False
@@ -270,8 +312,14 @@ class TestPostureEndpoint:
         raw = app_client.get("/api/ot-security/posture").text
         assert secret not in raw
         lowered = raw.lower()
-        for forbidden in ("password_hash", "password_salt", "access_token",
-                          "manager-demo", "operator-demo", "safety-demo"):
+        for forbidden in (
+            "password_hash",
+            "password_salt",
+            "access_token",
+            "manager-demo",
+            "operator-demo",
+            "safety-demo",
+        ):
             assert forbidden not in lowered
         body = json.loads(raw)
         assert body["facts"]["access"]["jwt_secret_from_env"] is True

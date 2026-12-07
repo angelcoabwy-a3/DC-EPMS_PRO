@@ -239,7 +239,7 @@ class BMSConnector:
             if not all(c in allowed for c in expr):
                 return value
             # eval with minimal namespace
-            return eval(expr, {"__builtins__": None}, {"x": x})
+            return float(eval(expr, {"__builtins__": None}, {"x": x}))
         except Exception:
             return value
 
@@ -257,10 +257,7 @@ class BMSConnector:
                 # silently reverted by the next refresh cycle — the
                 # source value is only the boot default. Telemetry/
                 # physics-sourced tags always refresh from the plant.
-                if (
-                    tag.last_write_ts > 0
-                    and tag.source.get("type", "static") == "static"
-                ):
+                if tag.last_write_ts > 0 and tag.source.get("type", "static") == "static":
                     tag.last_read_ts = ts
                     continue
                 value = self._resolve_source(tag.source, telemetry, physics_metrics)
@@ -393,8 +390,8 @@ class BMSConnector:
 
     def stats(self) -> dict:
         """Return summary statistics for the BMS connector."""
-        by_protocol = {}
-        by_category = {}
+        by_protocol: dict[str, int] = {}
+        by_category: dict[str, int] = {}
         alarm_count = 0
         warning_count = 0
         for tag in self.tags.values():
