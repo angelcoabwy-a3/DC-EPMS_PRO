@@ -13,6 +13,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P1-D + P1-E (2026-12-06): BMS write authorization, OT Security control surface
+
+Base `2f28682`. Operator GO.
+
+- **DC-EPMS-065 RESOLVED**: `/api/bms/write` and `/api/bms/revert/{entry_id}`
+  use the same guard as Power Controls (`device_control.authorise`).
+  With a session token the role comes from the token (FACILITY_MANAGER
+  minimum) and so does the identity written to the audit trail; a
+  body `actor_role` / `user` is ignored. Only with no token AND the
+  session gate off (local development) does the body rule
+  `actor_role == SME_L6` apply. Before: any authenticated L1 operator who
+  sent `SME_L6` in the body could actuate a writable BMS tag, and the
+  audit `user` was whatever the body said. `tests/test_bms_write_authz.py`
+  reproduces the exploit against the old endpoint (8 tests fail on it).
+- **DC-EPMS-083 RESOLVED (found here, pre-existing)**: binary BMS tags have
+  boolean `enum_values` from YAML; `BMSConnector.write` compared them with
+  `str(value)` and built its error with `str.join`, so every write to a
+  BO tag returned HTTP 500. Values are now compared and reported as text.
+- **DC-EPMS-063 RESOLVED**: OT Security inventories the plant control
+  surface. New checks: OT-CTL-03 (inventory: 25 routes that change the
+  plant or the BMS, 44 simulated devices by kind and control authority,
+  select-before-operate TTL), OT-CTL-04 (every control route's handler
+  calls the session-role guard, verified from the handler source with
+  `inspect` + `ast` at request time; PASS only with the session gate on,
+  medium finding with it off, high if a route has no guard), OT-CTL-05
+  (ADR-006 agent fence evaluated live: 14 agent-side modules, none
+  references a control module). New "Plant control surface" panel in
+  the view. `main.py` exposes `app.state.device_controller_getter`
+  (read-only). A pytest fence fails if a new control route is mounted
+  without the guard.
+- Floors (Linux): pytest 2256 passed on legacy and v2 (+31), 3
+  pre-existing optimizer errors; vitest 1015 / 63 files.
+
+#### Found, NOT fixed
+
+- **DC-EPMS-084 (HIGH)**: the human approval steps still take the role
+  from the request body: CMMS work-order approve / reject and asset
+  enrichment (`cmms_routes.py`), copilot draft approve / reject
+  (`agent_copilot.py`), LOTO audit (`loto_auditor_routes.py`) and
+  procedure promote / activate / sign (`procedure_routes.py`). Any
+  authenticated user can declare the approving role, which bypasses the
+  human-in-the-loop that ADR-006 relies on. Same fix as 065: role and
+  identity from the session token.
+
 ### Polish P1-A (2026-12-06): alarm confirmation (DC-EPMS-043), Yard card, past dates
 
 Base `ab54950`. ADR-024. Operator GO: "the most innovative practices".

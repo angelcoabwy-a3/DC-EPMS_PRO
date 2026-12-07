@@ -202,6 +202,42 @@ function renderBms(bms) {
         </table>`;
 }
 
+// DC-EPMS-063: plant control surface (routes, guard, devices, agent fence).
+function renderControl(ctl) {
+    if (!ctl || !Array.isArray(ctl.routes)) {
+        return '<div class="ots-empty">Plant control surface could not be read.</div>';
+    }
+    const guard = (g) => {
+        if (g === true) return '<span class="ots-badge ots-badge-pass">GUARDED</span>';
+        if (g === false) return '<span class="ots-badge ots-badge-high">NO GUARD</span>';
+        return '<span class="ots-badge ots-badge-medium">UNVERIFIED</span>';
+    };
+    const rows = ctl.routes.map((r) => `
+        <tr>
+            <td class="ots-mono">POST ${escapeHTML(r.path || '')}</td>
+            <td>${guard(r.guarded)}</td>
+        </tr>`).join('');
+    const dev = ctl.devices || {};
+    const fmt = (o) => Object.keys(o || {}).sort()
+        .map((k) => `${escapeHTML(String(o[k]))} ${escapeHTML(k)}`).join(', ');
+    const devText = dev.available
+        ? `${escapeHTML(String(Number(dev.total) || 0))} simulated devices (${fmt(dev.by_kind)}).
+           Control authority: ${fmt(dev.by_authority)}.`
+        : 'Device controller not loaded on this instance.';
+    const fence = ctl.agent_fence || {};
+    const offenders = Array.isArray(fence.offenders) ? fence.offenders : [];
+    const fenceText = offenders.length
+        ? `<span class="ots-badge ots-badge-critical">BREACHED</span> ${escapeHTML(offenders.join(', '))}`
+        : `<span class="ots-badge ots-badge-pass">INTACT</span> ${escapeHTML(String(Number(fence.modules_scanned) || 0))} agent-side modules scanned`;
+    return `
+        <div class="ots-sub">${devText}</div>
+        <div class="ots-sub">Agent fence (ADR-006): ${fenceText}</div>
+        <table class="ots-table">
+            <thead><tr><th>Control route</th><th>Session-role guard</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="2" class="ots-empty">No control routes mounted.</td></tr>'}</tbody>
+        </table>`;
+}
+
 function renderEdge(edge) {
     if (!edge || !edge.available) {
         return '<div class="ots-empty">Edge ingest is not mounted on this instance.</div>';
@@ -239,6 +275,10 @@ function renderPosture(payload) {
             <section class="ots-panel">
                 <h3>Edge ingest (Modbus gateway)</h3>
                 ${renderEdge(facts.edge)}
+            </section>
+            <section class="ots-panel ots-panel-wide">
+                <h3>Plant control surface</h3>
+                ${renderControl(facts.control)}
             </section>
             <section class="ots-panel ots-panel-wide">
                 <h3>Control surface (BMS)</h3>
@@ -336,6 +376,7 @@ export const __ot_security_test__ = {
     renderLedger,
     renderBms,
     renderEdge,
+    renderControl,
     renderPosture,
     refresh,
     startPolling,

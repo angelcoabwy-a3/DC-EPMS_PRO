@@ -296,3 +296,45 @@ describe('R2-A -- S-VISUAL-01 fence + wiring', () => {
         expect(main).toContain('initOtSecurityView();');
     });
 });
+
+
+describe('DC-EPMS-063 — plant control surface panel', () => {
+    const ctl = {
+        routes: [
+            { path: '/api/bms/write', guarded: true },
+            { path: '/api/devices/{device_id}/x', guarded: false },
+            { path: '/api/mv/<y>', guarded: null },
+        ],
+        devices: { available: true, total: 3, by_kind: { ups: 2, transfer: 1 }, by_authority: { AUTO: 2, LOCAL: 1 } },
+        agent_fence: { modules_scanned: 14, offenders: [] },
+    };
+
+    it('shows the guard state of every control route', () => {
+        const html = V.renderControl(ctl);
+        expect(html).toContain('POST /api/bms/write');
+        expect(html).toContain('GUARDED');
+        expect(html).toContain('NO GUARD');
+        expect(html).toContain('UNVERIFIED');
+    });
+
+    it('shows devices by authority and the agent fence', () => {
+        const html = V.renderControl(ctl);
+        expect(html).toContain('1 LOCAL');
+        expect(html).toContain('INTACT');
+        expect(html).toContain('14 agent-side modules scanned');
+    });
+
+    it('flags a breached agent fence', () => {
+        const html = V.renderControl({ ...ctl, agent_fence: { modules_scanned: 14, offenders: ['agent_copilot.py'] } });
+        expect(html).toContain('BREACHED');
+        expect(html).toContain('agent_copilot.py');
+    });
+
+    it('escapes route paths', () => {
+        expect(V.renderControl(ctl)).toContain('/api/mv/&lt;y&gt;');
+    });
+
+    it('degrades when the section is missing', () => {
+        expect(V.renderControl(null)).toContain('could not be read');
+    });
+});

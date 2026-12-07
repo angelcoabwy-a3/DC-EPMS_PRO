@@ -15,6 +15,10 @@ the platform can actually prove about itself from in-process state:
               source, persistence backend
   bms         control-surface inventory (writable tags by protocol)
               and the BMS write audit buffer (accepted vs denied)
+  control     plant control surface (DC-EPMS-063): every route that
+              changes the simulated plant or the BMS, whether its
+              handler calls the session-role guard, the devices by
+              control authority, and the ADR-006 agent fence
   edge        Modbus edge-gateway ingest counters
   monitoring  what is NOT monitored, stated as a finding
 
@@ -32,9 +36,14 @@ compliance claim ("designed following IEC 62443 principles").
 
 from __future__ import annotations
 
+import ast
+import inspect
 import logging
 import os
+import re
+import textwrap
 import time
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -179,6 +188,157 @@ def _edge_facts(app: FastAPI) -> dict[str, Any]:
     }
 
 
+# Routes that change the state of the (simulated) plant or the BMS.
+# Matched against the POST route paths mounted on the app.
+CONTROL_ROUTE_PATTERNS: tuple[str, ...] = (
+    r"^/api/bms/(write|revert/)",
+    r"^/api/devices/\{device_id\}/",
+    r"^/api/ups-systems/",
+    r"^/api/battery-rooms/",
+    r"^/api/mv/",
+    r"^/api/bldg-d/",
+    r"^/api/oscillography/\{path\}/",
+    r"^/api/training/(start|abort|reset)$",
+    r"^/api/alarms/",
+)
+# The session-role guard (backend/device_control.authorise); main.py
+# imports it as _authorise.
+GUARD_NAMES = frozenset({"authorise", "_authorise"})
+
+# ADR-006 fence: agent-side modules must not reference control modules.
+# Same lists as tests/test_device_control.py::TestAgentIsolation.
+AGENT_MODULE_GLOBS: tuple[str, ...] = (
+    "agent*.py",
+    "agents/*.py",
+    "optimizer*.py",
+    "mcp_server.py",
+    "multi_agent.py",
+    "shift_copilot.py",
+)
+CONTROL_MODULE_NAMES: tuple[str, ...] = (
+    "device_control",
+    "mv_switching",
+    "power_scenarios",
+    "alarm_routes",
+    "training_routes",
+    "mv_cubicle",
+    "mv_xfmr",
+    "gen_fuel",
+    "ups_bypass",
+    "battery_room",
+    "mv_wiring",
+    "oscillography",
+)
+
+_BACKEND_DIR = Path(__file__).resolve().parent
+_fence_cache: dict[str, Any] | None = None
+
+
+def _handler_calls_guard(fn: Any) -> bool | None:
+    """True when the route handler calls the session-role guard.
+
+    Reads the handler source with inspect + ast (no execution). None when
+    the source cannot be read, reported as unverified, never as a pass.
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    except (OSError, TypeError, SyntaxError):
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            f = node.func
+            name = (
+                f.id
+                if isinstance(f, ast.Name)
+                else f.attr
+                if isinstance(f, ast.Attribute)
+                else None
+            )
+            if name in GUARD_NAMES:
+                return True
+    return False
+
+
+def _agent_fence() -> dict[str, Any]:
+    """Scan agent-side modules for references to control modules.
+
+    Source files do not change while the process runs, so the scan is
+    done once and cached.
+    """
+    global _fence_cache
+    if _fence_cache is not None:
+        return _fence_cache
+    files: list[Path] = []
+    for pattern in AGENT_MODULE_GLOBS:
+        files.extend(sorted(_BACKEND_DIR.glob(pattern)))
+    offenders: list[str] = []
+    scanned = 0
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        scanned += 1
+        # Whole words: "mv_xfmr_a" is a site-model id, not the module.
+        if any(re.search(rf"\b{name}\b", text) for name in CONTROL_MODULE_NAMES):
+            offenders.append(path.name)
+    _fence_cache = {"modules_scanned": scanned, "offenders": sorted(set(offenders))}
+    return _fence_cache
+
+
+def _control_facts(app: FastAPI) -> dict[str, Any]:
+    routes: list[dict[str, Any]] = []
+    for route in app.routes:
+        methods = getattr(route, "methods", None) or set()
+        path = getattr(route, "path", "")
+        if "POST" not in methods:
+            continue
+        if not any(re.search(p, path) for p in CONTROL_ROUTE_PATTERNS):
+            continue
+        routes.append(
+            {"path": path, "guarded": _handler_calls_guard(getattr(route, "endpoint", None))}
+        )
+    routes.sort(key=lambda r: r["path"])
+
+    devices: dict[str, Any] = {"available": False}
+    getter = getattr(app.state, "device_controller_getter", None)
+    ctl = None
+    if callable(getter):
+        try:
+            ctl = getter()
+        except Exception as e:
+            log.warning("[ot-security] device controller unavailable: %s", e)
+    if ctl is not None:
+        by_kind: dict[str, int] = {}
+        by_authority: dict[str, int] = {}
+        for dev in ctl.devices.values():
+            by_kind[dev.kind] = by_kind.get(dev.kind, 0) + 1
+            by_authority[dev.authority] = by_authority.get(dev.authority, 0) + 1
+        snapshot_ttl = None
+        try:
+            from backend.device_control import SELECT_TTL_S
+
+            snapshot_ttl = float(SELECT_TTL_S)
+        except Exception:
+            snapshot_ttl = None
+        devices = {
+            "available": True,
+            "total": len(ctl.devices),
+            "by_kind": dict(sorted(by_kind.items())),
+            "by_authority": dict(sorted(by_authority.items())),
+            "select_ttl_s": snapshot_ttl,
+        }
+
+    return {
+        "routes": routes,
+        "route_count": len(routes),
+        "unguarded": [r["path"] for r in routes if r["guarded"] is False],
+        "unverified": [r["path"] for r in routes if r["guarded"] is None],
+        "devices": devices,
+        "agent_fence": _agent_fence(),
+    }
+
+
 async def collect_facts(app: FastAPI, bms: Any | None) -> dict[str, Any]:
     """Assemble the fact sheet. Each section degrades independently."""
     facts: dict[str, Any] = {}
@@ -197,6 +357,11 @@ async def collect_facts(app: FastAPI, bms: Any | None) -> dict[str, Any]:
     except Exception as e:
         log.warning("[ot-security] bms facts failed: %s", e)
         facts["bms"] = {"available": False, "error": str(e)[:200]}
+    try:
+        facts["control"] = _control_facts(app)
+    except Exception as e:
+        log.warning("[ot-security] control facts failed: %s", e)
+        facts["control"] = {"error": str(e)[:200]}
     try:
         facts["edge"] = _edge_facts(app)
     except Exception as e:
@@ -243,6 +408,7 @@ def evaluate_checks(facts: dict[str, Any]) -> list[dict[str, Any]]:
     ledger = facts.get("ledger") or {}
     bms = facts.get("bms") or {}
     edge = facts.get("edge") or {}
+    control = facts.get("control") or {}
     monitoring = facts.get("monitoring") or {}
 
     # ── Identification and authentication ──────────────────────────
@@ -473,8 +639,9 @@ def evaluate_checks(facts: dict[str, Any]) -> list[dict[str, Any]]:
                 None,
                 "Control-surface inventory",
                 f"{bms.get('writable_tags', 0)} of {bms.get('total_tags', 0)} BMS tags "
-                "accept a write command. Every write requires the SME_L6 role claim "
-                "and traverses the forensic ledger (S-SEC-02, S-LEDGER-01).",
+                "accept a write command. Every write requires a FACILITY_MANAGER "
+                "session (role and identity from the token, DC-EPMS-065) and "
+                "traverses the forensic ledger (S-SEC-02, S-LEDGER-01).",
                 ref_sr21,
             )
         )
@@ -494,6 +661,136 @@ def evaluate_checks(facts: dict[str, Any]) -> list[dict[str, Any]]:
                 ref_sr21,
             )
         )
+
+    # ── Plant control surface (DC-EPMS-063) ───────────────────────
+    if control.get("error") or "routes" not in control:
+        checks.append(
+            _check(
+                "OT-CTL-00",
+                STATUS_FAIL,
+                "high",
+                "Plant control surface could not be read",
+                f"Reading the control routes failed: {control.get('error', 'no data')}.",
+                ref_sr21,
+                "Check the server log for [ot-security].",
+            )
+        )
+    else:
+        dev = control.get("devices") or {}
+        if dev.get("available"):
+            kinds = ", ".join(f"{n} {k}" for k, n in dev.get("by_kind", {}).items())
+            auth = ", ".join(f"{n} {a}" for a, n in dev.get("by_authority", {}).items())
+            ttl = dev.get("select_ttl_s")
+            dev_text = (
+                f" {dev.get('total', 0)} simulated devices ({kinds}); control "
+                f"authority: {auth}. Operation is select-before-operate"
+                + (f" (selection valid {ttl:g} s)" if ttl else "")
+                + "; LOCAL authority refuses remote commands."
+            )
+        else:
+            dev_text = " The device controller is not loaded on this instance."
+        checks.append(
+            _check(
+                "OT-CTL-03",
+                STATUS_INFO,
+                None,
+                "Plant control surface inventory",
+                f"{control.get('route_count', 0)} routes change the plant or the BMS "
+                "(device commands, MV switching procedures, UPS and battery-room "
+                "actions, Building D injections, training, alarm acknowledgement, "
+                f"BMS write / revert).{dev_text}",
+                ref_sr21,
+            )
+        )
+
+        unguarded = control.get("unguarded") or []
+        unverified = control.get("unverified") or []
+        if unguarded:
+            checks.append(
+                _check(
+                    "OT-CTL-04",
+                    STATUS_FAIL,
+                    "high",
+                    "Control routes without the session-role guard",
+                    f"{len(unguarded)} control route(s) never call the session-role "
+                    f"guard: {', '.join(unguarded)}.",
+                    ref_sr21,
+                    "Call backend.device_control.authorise at the top of the handler.",
+                )
+            )
+        elif unverified:
+            checks.append(
+                _check(
+                    "OT-CTL-04",
+                    STATUS_FAIL,
+                    "medium",
+                    "Control-route guard could not be verified",
+                    f"The handler source of {len(unverified)} route(s) could not be "
+                    f"read: {', '.join(unverified)}.",
+                    ref_sr21,
+                    "Run from source files, not from a bytecode-only build.",
+                )
+            )
+        elif not access.get("gate_enabled"):
+            checks.append(
+                _check(
+                    "OT-CTL-04",
+                    STATUS_FAIL,
+                    "medium",
+                    "Control routes accept a declared role without a session",
+                    f"All {control.get('route_count', 0)} control routes call the "
+                    "session-role guard, but the session gate is OFF: a request "
+                    "without a token may still declare actor_role SME_L6 in the "
+                    "body (local development rule).",
+                    ref_sr21,
+                    "Set DC_EPMS_REQUIRE_AUTH=1 so the role always comes from a "
+                    "verified session token.",
+                )
+            )
+        else:
+            checks.append(
+                _check(
+                    "OT-CTL-04",
+                    STATUS_PASS,
+                    None,
+                    "Every control route takes the role from the session",
+                    f"All {control.get('route_count', 0)} control routes call the "
+                    "session-role guard (verified in the handler source at request "
+                    "time). Role and identity come from the signed token; a role "
+                    "declared in the request body is ignored.",
+                    ref_sr21,
+                )
+            )
+
+        fence = control.get("agent_fence") or {}
+        offenders = fence.get("offenders") or []
+        if offenders:
+            checks.append(
+                _check(
+                    "OT-CTL-05",
+                    STATUS_FAIL,
+                    "critical",
+                    "Agent code references control modules",
+                    f"Agent-side module(s) {', '.join(offenders)} reference a plant "
+                    "control module. ADR-006 gives the AI zero write authority.",
+                    "IEC 62443-3-3 SR 2.1 (authorization enforcement); ADR-006",
+                    "Remove the reference; agents may only draft documents in "
+                    "pending_approval state.",
+                )
+            )
+        else:
+            checks.append(
+                _check(
+                    "OT-CTL-05",
+                    STATUS_PASS,
+                    None,
+                    "Agent code cannot reach the control modules",
+                    f"{fence.get('modules_scanned', 0)} agent, copilot, optimizer and "
+                    "MCP modules scanned: none references a plant control module "
+                    "(ADR-006, AI has no write authority).",
+                    "IEC 62443-3-3 SR 2.1 (authorization enforcement); ADR-006",
+                )
+            )
 
     # ── Edge devices ───────────────────────────────────────────────
     ref_sr12 = (

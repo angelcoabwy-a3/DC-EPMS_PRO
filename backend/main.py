@@ -2730,8 +2730,10 @@ async def write_bms_tag(request: Request, payload: dict = Body(...)):
         {
             "tag_id":      str,    # required
             "value":       Any,    # required
-            "user":        str,    # optional, defaults to "dashboard-user"
-            "actor_role":  str,    # required, SME_L6 only
+            "user":        str,    # dev only: used without a session token
+            "actor_role":  str,    # dev only: SME_L6 required without a
+                                   #   session token (gate off); ignored
+                                   #   when a token is present (DC-EPMS-065)
             "proposal_id": str,    # optional — when provided, MUST match an
                                    #   approved row in the Optimizer
                                    #   ApprovalLog (Proposer chain closure).
@@ -2743,21 +2745,21 @@ async def write_bms_tag(request: Request, payload: dict = Body(...)):
     ``prev_value`` for the rollback harness) and a post-entry
     (``BMS_WRITE_RESULT``) to the forensic ledger (ADR-011).
     """
-    # F3-2 + S-SEC-02: BMS write is a raw control-surface actuation, SME_L6 only.
-    from backend.cmms_models import role_rank as _role_rank
+    # F3-2 + S-SEC-02 + DC-EPMS-065: BMS write is a raw control-surface
+    # actuation. The session token is the source of truth for the role
+    # (FACILITY_MANAGER minimum) AND for the identity written to the
+    # ledger; body ``actor_role`` / ``user`` are ignored when a token is
+    # present. Only with no token AND the session gate off (local
+    # development) does the legacy body rule ``actor_role == SME_L6``
+    # apply. Same guard as Power Controls (device_control.authorise).
+    from backend.device_control import authorise as _authorise
 
-    _bms_role = payload.get("actor_role")
-    if _role_rank(_bms_role) < 6:
-        raise HTTPException(
-            403,
-            f"BMS write requires SME_L6; actor_role={_bms_role!r} is insufficient.",
-        )
+    user = _authorise(request, payload, minimum="FACILITY_MANAGER")
     if not BMS_AVAILABLE:
         raise HTTPException(503, "BMS connector unavailable")
 
     tag_id = payload.get("tag_id")
     value = payload.get("value")
-    user = payload.get("user", "dashboard-user")
     proposal_id = payload.get("proposal_id")
     if not tag_id:
         raise HTTPException(400, "tag_id required")
@@ -2839,20 +2841,18 @@ async def revert_bms_write(entry_id: str, request: Request, payload: dict = Body
     to reconstruct the pre-write state.
 
     Payload (optional):
-        {"actor_role": str (SME_L6), "user": str, "reason": str}
+        {"reason": str}  plus, in local development only (no session
+        token, gate off): {"actor_role": "SME_L6", "user": str}
 
     Reverting a revert is allowed — it just appends a new chain entry.
     No special-case prevention; the chain is the audit record.
     """
-    # SME_L6 gate (IEC 62443-3-3 SR 2.1).
-    from backend.cmms_models import role_rank as _role_rank
+    # IEC 62443-3-3 SR 2.1 + DC-EPMS-065: role and identity from the
+    # session token (FACILITY_MANAGER minimum); the body's actor_role /
+    # user apply only without a token and with the gate off.
+    from backend.device_control import authorise as _authorise
 
-    _bms_role = payload.get("actor_role")
-    if _role_rank(_bms_role) < 6:
-        raise HTTPException(
-            403,
-            f"BMS revert requires SME_L6; actor_role={_bms_role!r} is insufficient.",
-        )
+    revert_user = _authorise(request, payload, minimum="FACILITY_MANAGER")
     if not BMS_AVAILABLE:
         raise HTTPException(503, "BMS connector unavailable")
 
@@ -2891,7 +2891,6 @@ async def revert_bms_write(entry_id: str, request: Request, payload: dict = Body
             "(the original write had no captured pre-state)",
         )
 
-    revert_user = payload.get("user", "revert-operator")
     reason = payload.get("reason", "")
 
     # Append a BMS_REVERT marker entry FIRST so the chain records intent
@@ -3705,6 +3704,9 @@ try:
         return library
 
     register_device_control_routes(app, _device_controller)
+    # DC-EPMS-063: OT Security inventories the control surface through
+    # this getter (read-only; it never issues a command).
+    app.state.device_controller_getter = _device_controller
     # HMI H4: ISA-18.2 style alarm states over the same simulated plant.
     from backend.alarm_engine import AlarmEngine
     from backend.alarm_routes import register_alarm_routes

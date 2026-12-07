@@ -76,6 +76,20 @@ def _hardened_facts() -> dict:
             "audit_accepted": 2,
             "audit_recent": [],
         },
+        "control": {  # DC-EPMS-063
+            "routes": [{"path": "/api/bms/write", "guarded": True}],
+            "route_count": 25,
+            "unguarded": [],
+            "unverified": [],
+            "devices": {
+                "available": True,
+                "total": 44,
+                "by_kind": {"ups": 16},
+                "by_authority": {"AUTO": 44},
+                "select_ttl_s": 30.0,
+            },
+            "agent_fence": {"modules_scanned": 14, "offenders": []},
+        },
         "edge": {
             "available": True,
             "channel_count": 4,
@@ -252,8 +266,8 @@ class TestSummarise:
     def test_counts(self):
         s = summarise(evaluate_checks(_hardened_facts()))
         assert s["failed"] == 3
-        assert s["passed"] == 7
-        assert s["info"] == 2
+        assert s["passed"] == 9  # + OT-CTL-04, OT-CTL-05 (DC-EPMS-063)
+        assert s["info"] == 3  # + OT-CTL-03 inventory
         assert sum(s["by_severity"].values()) == s["failed"]
 
     def test_no_failures_means_no_worst_severity(self):

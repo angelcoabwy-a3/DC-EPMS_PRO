@@ -327,8 +327,11 @@ class BMSConnector:
             self.write_audit_log.append(entry)
             return False, f"Tag '{tag_id}' is read-only"
 
-        # For enum tags, validate value
-        if tag.enum_values and str(value) not in tag.enum_values:
+        # For enum tags, validate value. DC-EPMS-083: YAML gives binary
+        # tags boolean enums ([false, true]); compare and report as text so
+        # a BO write is validated instead of crashing on str.join.
+        allowed = [str(v) for v in tag.enum_values] if tag.enum_values else []
+        if allowed and str(value) not in allowed:
             entry = WriteAuditEntry(
                 ts=time.time(),
                 tag_id=tag_id,
@@ -339,7 +342,7 @@ class BMSConnector:
                 error=f"Value must be one of {tag.enum_values}",
             )
             self.write_audit_log.append(entry)
-            return False, f"Invalid enum value. Must be one of: {', '.join(tag.enum_values)}"
+            return False, f"Invalid enum value. Must be one of: {', '.join(allowed)}"
 
         # For analog tags with alarm_band, warn on out-of-range
         warning = ""

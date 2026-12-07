@@ -170,7 +170,8 @@ export async function getTopologyState() {
  * Issue a write command against a BMS control tag (breaker actuation).
  * STATUS-AWARE — unlike apiFetch this never throws: it resolves to
  * { ok, status, data } so the caller can distinguish a 403 RBAC denial
- * (F3-2: /api/bms/write requires the SME_L6 actor_role) from other
+ * (DC-EPMS-065: /api/bms/write requires a FACILITY_MANAGER session;
+ * actor_role in the body counts only in local development) from other
  * failures and surface each honestly in the UI.
  *
  * @param {{tag_id:string, value:*, user:string, actor_role:string}} payload
