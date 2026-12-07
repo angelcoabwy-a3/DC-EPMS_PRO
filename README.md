@@ -79,7 +79,7 @@ In this demo, procedure sessions live in server memory and reset when the server
 
 **A-Cubed Semiconductor Systems Inc. (a3semi)** — EPMS platform for critical infrastructure monitoring and simulation.
 
-Simulated facility: **A3-Alpha Toronto Area** (Tier IV 2N, 67 MW Path C2: Phase 1 = 118 x NVIDIA GB200 NVL72 racks at 142 kW on 480 VAC three-phase 2N; Phase 2 design = 250 x GB300 NVL72 racks at 200 kW provisioned on an 800 VDC unipolar TN-S bus — all simulated).
+Simulated facility: **A3-Alpha Toronto Area** (Tier IV 2N, 67 MW Path C2: Phase 1 = 118 x NVIDIA GB200 NVL72 racks at 142 kW provisioned on 480 VAC three-phase 2N; Phase 2 design = 250 x GB300 NVL72 racks at 200 kW provisioned on an 800 VDC unipolar TN-S bus — all simulated).
 
 **Version 1.0** — includes dual utility 2N simulation, What-If analysis, AI agent with RAG grounding, and MCP server for Claude Desktop integration. See `docs/DEMO_SCRIPT.md` for the demo flow.
 
@@ -225,7 +225,7 @@ DC-EPMS_PRO/
 
 ## Hardware model (simulated facility)
 
-- 118 x NVIDIA GB200 NVL72 Blackwell racks @ 142 kW DLC = 16,756 kW nominal
+- 118 x NVIDIA GB200 NVL72 Blackwell racks @ 142 kW provisioned, DLC = 16,756 kW design IT load
 - Tier IV 2N, 67 MW total facility capacity (Path C2: 16.8 MW Phase 1 IT + 50 MW Phase 2 IT design)
 - DLC inlet 18C, outlet max 45C, flow modelled at 100 L/min per rack nominal
   (minimum about 79 L/min for 142 kW across 18 to 45 C;

@@ -205,8 +205,8 @@ function renderModelledRacks(n) {
     const sub = $('kpi-racks-sub');
     if (!sub) return;
     sub.textContent = Number.isFinite(n)
-        ? `GB200 NVL72 DLC (Phase 1). Site model: ${n} racks`
-        : 'GB200 NVL72 DLC (Phase 1)';
+        ? `GB200 NVL72 DLC (Phase 1), kW provisioned. Site model: ${n} racks`
+        : 'GB200 NVL72 DLC (Phase 1), kW provisioned';
 }
 
 async function fetchModelledRacks() {

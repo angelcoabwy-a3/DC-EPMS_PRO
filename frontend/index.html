@@ -23,7 +23,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>DC-EPMS PRO · a3semi Edge Operations</title>
-    <link rel="stylesheet" href="/assets/app.css?v=8.1.0-s66">
+    <link rel="stylesheet" href="/assets/app.css?v=8.1.0-s69">
     <!-- Chart.js 4.4.1 served locally per ADR-006 edge-first autonomy.
          Origin: https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js
          SHA-256: 74401D738DD3E03EE5DFB3B6841210FE2C4EAD8A960C4011CA4BA0B78A9FD8F3 -->
@@ -211,7 +211,7 @@
 
             <div class="nav-section" style="margin-top:auto;padding-top:20px">
                 <div style="font-size:9px;color:#6C737D;font-family:monospace;letter-spacing:0.5px">
-                    DC-EPMS PRO <span data-app-version-stamp>v0.19.0</span><br>
+                    DC-EPMS PRO <span data-app-version-stamp>v0.20.0</span><br>
                     <span id="build-ts" style="color:#4CAF50">● online</span>
                 </div>
             </div>
@@ -255,7 +255,7 @@
                 <div class="kpi-card">
                     <div class="label">Blackwell fleet · design</div>
                     <div class="value" id="kpi-racks">—</div>
-                    <div class="sub" id="kpi-racks-sub">GB200 NVL72 DLC (Phase 1)</div>
+                    <div class="sub" id="kpi-racks-sub">GB200 NVL72 DLC (Phase 1), kW provisioned</div>
                 </div>
             </div>
             <div class="kpi-source-note" id="kpi-source-note" hidden>Hall temperature, IT load and fleet: in-process Path C2 simulator (no TimescaleDB row). Hall temperature = mean rack inlet.</div>
@@ -946,7 +946,7 @@
                         </g>
 
                         <!-- ════ RACK ROW (right) ════ -->
-                        <text x="700" y="30" class="pid-section-lbl">WHITE SPACE (P1) - GB200 NVL72 - 142 kW/rack</text>
+                        <text x="700" y="30" class="pid-section-lbl">WHITE SPACE (P1) - GB200 NVL72 - 142 kW/rack provisioned</text>
                         <g class="pid-rack-row" transform="translate(580, 60)">
                             <!-- 12 representative racks -->
                             <g class="pid-rack" data-rack="R01" transform="translate(0, 0)"><use xlink:href="#sym-rack" width="30" height="60" class="pid-symbol"/></g>
@@ -2635,7 +2635,7 @@
     </main>
 
     <footer class="app-footer">
-        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.19.0</span></div>
+        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.20.0</span></div>
         <div class="footer-item">© A-Cubed Semiconductor</div>
         <div style="flex:1"></div>
         <div class="footer-item" data-demo-chrome="footer-telemetry">SSE telemetry: 5s · Incidents: 10s · Health: 15s</div>
@@ -2646,7 +2646,7 @@
 <!-- ROADMAP V11 T2.1 CLOSED: the app.js IIFE monolith has been fully
      dismantled into ES modules (core/ + views/). The single entry point
      is main.js; core/bootstrap.js carries the former IIFE's router glue. -->
-<script type="module" src="/assets/js/main.js?v=s68"></script>
+<script type="module" src="/assets/js/main.js?v=s69"></script>
 
 </body>
 </html>

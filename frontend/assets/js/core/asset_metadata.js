@@ -254,7 +254,7 @@ export const ASSET_METADATA = {
             sparkline: { unit: '°C', baseline: 23, range: 0.4, color: '#FFB300', label: 'Inlet T' },
             details: [
                 { k: 'Rack',                v: `GB200 NVL72 #${(n - 1) * 20 + (path === 'A' ? 1 : 11)}` },
-                { k: 'Rated Load',          v: '142 kW · 360 GPU + 72 BlueField' },
+                { k: 'Rated Load',          v: '142 kW provisioned · 360 GPU + 72 BlueField' },
                 { k: 'Inlet Temp Setpoint', v: '22 - 24 °C (ASHRAE TC 9.9 A1)' },
                 { k: 'Loop ΔT',             v: '8 °C (return ~ 31 °C)' },
                 { k: 'Loop ΔP',             v: '35 kPa (CDU primary)' },

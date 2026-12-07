@@ -13,6 +13,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish clean-up (2026-12-07): perf tests apart, Phase 1 provisioned, generator text; v0.20.0
+
+Base `502ee3d`.
+
+- **DC-EPMS-094 RESOLVED**: `test_hot_path_under_50_ms_per_window` failed
+  once on the operator's G14 (60.32 ms against a 50 ms bound) in the
+  DC-EPMS-093 apply run, then passed 3 of 3 alone. Third wall-clock
+  flake today (091, 092, 094). The four `perf` tests now leave the
+  default run (`addopts`: `-m "not slow and not perf"`); run them apart
+  with `pytest -m perf`. The apply scripts run them as a reported, non
+  fatal step. Default pytest counts drop by 4.
+- **Phase 1 provisioned**: 142 kW per GB200 NVL72 rack is declared a
+  provisioned design allocation, like Building D (D13). GB200 NVL72 is
+  reported at about 120 kW nominal in secondary sources (to verify
+  against the NVIDIA spec). Text only: `pue_targets.yml` (description and
+  comment), the fleet KPI subtitle, the Phase 1 white-space label, asset
+  metadata and README. The 16.76 MW Phase 1 IT design load does not change.
+  Landing screenshot `mission_control.webp` recaptured for the new
+  subtitle.
+- **DC-EPMS-066 text**: the model (`config/power_plant.yml`, ADR-013)
+  already has 9 x 2.75 MW generators per path. Two places still said
+  2.5 MW: the comment above the plant routes in `backend/main.py` and the
+  "What this project is" summary in `CLAUDE.md`, which also still named
+  Galaxy VX, a Q2 2026 date for Building D and a 2.5 MWh BESS. Both
+  corrected (Building D BESS is 30 MWh in 2.5 MWh blocks, 52 generators,
+  from the design model).
+- **Version 0.20.0** in `pyproject.toml`, `backend/__version__.py`,
+  `package.json`, `core/version.js` and `index.html`; cache busters
+  `app.css?v=8.1.0-s69` and `main.js?v=s69` (P5-B changed both files
+  without bumping them; StaticFiles revalidation covered it, the bump
+  makes it explicit).
+- **Found, not fixed (DC-EPMS-095, MEDIUM, open)**: `config/pue_targets.yml`
+  Phase 1 still names `ups_topology: Schneider Galaxy VX` and a
+  `rectification_efficiency: 0.94` labelled for Galaxy VX, while the
+  closed design (`power_plant.yml`) is Vertiv Trinergy 2500 at eta 0.97.
+  Changing the efficiency changes the Phase 1 PUE figures, so it needs
+  an operator decision and its own lot (related: DC-EPMS-068, two sources
+  of truth).
+
 ### Fix (2026-12-07): rack label fence timed out on Windows (DC-EPMS-093)
 
 Base `f175900`.

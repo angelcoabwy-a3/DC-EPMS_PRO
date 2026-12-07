@@ -63,13 +63,13 @@ describe('DC-EPMS-055 — design count vs modelled count', () => {
         vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ assets }) })));
         await __overview_test__.fetchModelledRacks();
         expect(document.getElementById('kpi-racks-sub').textContent)
-            .toBe('GB200 NVL72 DLC (Phase 1). Site model: 50 racks');
+            .toBe('GB200 NVL72 DLC (Phase 1), kW provisioned. Site model: 50 racks');
     });
 
     it('Overview fleet card keeps the static text when the CMMS is unavailable', async () => {
-        document.body.innerHTML = '<div id="kpi-racks-sub">GB200 NVL72 DLC (Phase 1)</div>';
+        document.body.innerHTML = '<div id="kpi-racks-sub">GB200 NVL72 DLC (Phase 1), kW provisioned</div>';
         vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
         await __overview_test__.fetchModelledRacks();
-        expect(document.getElementById('kpi-racks-sub').textContent).toBe('GB200 NVL72 DLC (Phase 1)');
+        expect(document.getElementById('kpi-racks-sub').textContent).toBe('GB200 NVL72 DLC (Phase 1), kW provisioned');
     });
 });

@@ -26,10 +26,13 @@
 # =====================================================================
 
 phase_1:
-  description: "Buildings A/B — 118 GB200 NVL72 racks @ 142 kW, 480 VAC 3-phase 2N"
+  description: "Buildings A/B — 118 GB200 NVL72 racks @ 142 kW provisioned, 480 VAC 3-phase 2N"
   voltage_class: "480 VAC 3-phase 2N"
   ups_topology: "Schneider Galaxy VX online double-conversion"
   rack_count: 118
+  # Provisioned per-rack design allocation, not the rack nameplate: GB200
+  # NVL72 is reported at about 120 kW nominal (secondary sources; verify
+  # against the NVIDIA spec). Same treatment as Building D (decision D13).
   rack_kw: 142
   target_pue: 1.30
   warn_threshold: 1.45    # amber band start

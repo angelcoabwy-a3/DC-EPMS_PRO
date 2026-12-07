@@ -9,8 +9,8 @@
 
 DC-EPMS PRO simulates **A3-Alpha Toronto Area** under **Path C2** (sealed 2026-05-05): a 67 MW Tier IV AI factory with 368 racks total.
 
-- Phase 1 (Buildings A/B deployed): **118 NVIDIA GB200 NVL72 racks @ 142 kW**, 480 VAC trifásico 2N, UPS Schneider Galaxy VX, chillers York YZ N+1.
-- Phase 2 (Building D target Q2 2026): **250 NVIDIA GB300 NVL72 racks @ 200 kW provisioned**, upstream 3-phase AC at 35 kVAC trifásico into MV Rectifier, 800 VDC unipolar TN-S downstream, SSCB 1-100 µs clearing per IEC 60947-2, BESS 2.5 MWh, full DLC retrofit to 12 VDC at GPU.
+- Phase 1 (Buildings A/B, simulated): **118 NVIDIA GB200 NVL72 racks @ 142 kW provisioned**, 480 VAC trifásico 2N, MV transfer at 13.8 kV, 8 x Vertiv Trinergy 2500 UPS and 9 x 2.75 MW generators per path (config/power_plant.yml, ADR-013), chillers York YZ N+1.
+- Phase 2 (Building D, design): **250 NVIDIA GB300 NVL72 racks @ 200 kW provisioned**, upstream 3-phase AC at 35 kVAC trifásico into MV Rectifier, 800 VDC unipolar TN-S downstream, SSCB 1-100 µs clearing per IEC 60947-2, BESS 30 MWh total in 2.5 MWh blocks and 52 generators (config/design/building_d.yml, ADR-021), full DLC to 12 VDC at GPU.
 - Rubin Ultra excluded from V9 scope.
 
 **🚨 Vocabulary discipline (CRITICAL — panel-grade fence)**: "trifásico" applies ONLY to AC upstream of MV Rectifier. The 800 VDC bus is **unipolar TN-S** (no phases). Saying "800 VDC trifásico" is a credibility-destroying error in a design review. Schema names MUST encode polarity: `voltage_v_phase_ab/bc/ca` for AC, `voltage_v_dc_bus` for DC. The v1 proto schema (`backend/telemetry_proto/v1/telemetry.proto`) enforces this structurally via `oneof topology { ac_three_phase | dc_unipolar }` — see `tests/test_telemetry_proto_schema.py::TestVocabularyFence`.
@@ -72,7 +72,8 @@ RELEASE R3-A (same day, same branch): Power Controls view.
   documents: docs/design/R3_POWER_CONTROLS_EVALUATION.md.
 RELEASE R3-B (2026-11-14, same branch): closed plant design + MV
   switching safety + scenario library. config/power_plant.yml (8 x
-  Trinergy 2500 and 9 x 2.5 MW gens at 13.8 kV per path, MV transfer)
+  Trinergy 2500 and 9 x 2.5 MW gens at 13.8 kV per path, MV transfer;
+  generators later 9 x 2.75 MW, DC-EPMS-066 / ADR-013)
   now drives the Power Controls roster (16 UPS, 2 MV transfer
   controllers, 18 generators); site_model.yml is NOT migrated
   (DC-EPMS-068). backend/mv_switching.py = pure interlock engine

@@ -3679,7 +3679,7 @@ except Exception as e:
 #  and the executable scenario library
 # ==============================================================
 # SIMULATED plant built from config/power_plant.yml (closed design:
-# 8 x 2.5 MW UPS and 9 x 2.5 MW generators at 13.8 kV per path).
+# 8 x 2.5 MW UPS and 9 x 2.75 MW generators at 13.8 kV per path, ADR-013).
 # Commands need an authenticated human with FACILITY_MANAGER, the
 # device in REMOTE and select-before-operate; MV bay switching runs
 # only through forced procedures with a second person on the safety
