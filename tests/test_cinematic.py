@@ -84,6 +84,13 @@ def test_arguments_come_from_the_environment_when_no_separator():
     assert argv_from(["x", "--", "--json", "b.json"], env) == ["--json", "b.json"]
 
 
+def test_render_paths_are_absolute():
+    """DC-EPMS-088: a relative --out sent the G14 frames to C:\\build."""
+    src = SCENE.read_text("utf-8")
+    assert "args.out = args.out.resolve()" in src
+    assert "args.json = args.json.resolve()" in src
+
+
 def test_scene_script_downloads_nothing():
     src = SCENE.read_text("utf-8")
     for bad in ("urllib", "import requests", "http://", "https://", "import socket"):

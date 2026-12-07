@@ -13,6 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P4-C fix (2026-12-07): absolute render paths (DC-EPMS-088)
+
+Base `b1614cb`.
+
+- **DC-EPMS-088 RESOLVED**: on the G14 (Blender 5.3.0, Windows) the
+  first final render wrote its 1080 frames to `C:\build\cinematic\frames`
+  instead of the repo's `build\cinematic\frames`: Blender resolved the
+  relative render path on its own terms. `render_cinematic.ps1` caught it
+  (frame count 0, expected 1080) and published nothing. The scene script
+  now resolves `--json`, `--out` and `--save-blend` to absolute paths
+  before Blender sees them. Fenced by `test_render_paths_are_absolute`.
+- Measured on the G14: 1080 frames at 1280 x 720 in about 18 min
+  (about 0.8 s a frame, Eevee, RTX 3060), glare on with Blender 5.3.0.
+
 ### Polish P4-C (2026-12-07): campus cinematic pipeline (D6 = Blender)
 
 Base `c99f072`. Operator decision D6: Claude chooses; Blender (ADR-026

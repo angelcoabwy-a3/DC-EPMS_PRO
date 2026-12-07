@@ -485,6 +485,12 @@ def _glare_setup(gl) -> None:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    # DC-EPMS-088: Blender resolves a relative render path on its own terms
+    # (on Windows "build\\..." landed in C:\\build). Hand it absolute paths.
+    args.json = args.json.resolve()
+    args.out = args.out.resolve()
+    if args.save_blend:
+        args.save_blend = args.save_blend.resolve()
     plan = json.loads(args.json.read_text(encoding="utf-8"))
     if not plan.get("passed"):
         print("[FAIL] the site plan does not pass its checks; export refused upstream")
