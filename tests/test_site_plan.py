@@ -9,6 +9,7 @@ count drift; the committed drawing must match the YAML.
 from __future__ import annotations
 
 import copy
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -202,3 +203,18 @@ def test_committed_drawing_matches_the_yaml():
         check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_campus_drill_ids_exist_in_the_plan(plan):
+    """P4-B1: core/campus_model.js maps these plan ids to the home drill
+    targets; renaming one in the YAML would silently drop a drill."""
+    js = (ROOT / "frontend" / "assets" / "js" / "core" / "campus_model.js").read_text("utf-8")
+    block = js[
+        js.index("export const DRILL_IDS") : js.index("});", js.index("export const DRILL_IDS"))
+    ]
+    keys = re.findall(r"^\s*(\w+):", block, re.M)
+    assert keys == ["building_a", "building_b", "building_d", "utility_sub_p1"]
+    ids = {b["id"] for b in plan["buildings"]} | {a["id"] for a in plan["areas"]}
+    for k in keys:
+        assert k in ids, k
+    assert "substation_35kv" in ids  # Building D flow source

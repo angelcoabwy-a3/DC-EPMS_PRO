@@ -21,6 +21,12 @@
  *   - Raycaster click on a building → smooth 0.6 s zoom-and-fade
  *     transition → programmatic nav to the correct detail view
  *
+ * P4-B1 (ADR-026): when GET /api/design/site-plan answers, the scene
+ * is the campus site plan (lot, setbacks, buildings, pads, 70 gensets
+ * and 12 BESS blocks as instanced meshes, soft shadows rendered once,
+ * ACES tone mapping) via core/campus_model.js. The hand-placed scene
+ * below stays as the fallback when the plan is unavailable.
+ *
  * Spike acceptance criteria from v0.10.3-b1-spike preserved:
  *   FPS HUD bottom-right + state.js subscribe + Raycaster pattern.
  * ════════════════════════════════════════════════════════════════ */
@@ -28,6 +34,7 @@
 import * as THREE from '/assets/vendor/three.module.min.js';
 import { subscribe, setState } from '../core/state.js';
 import { registerAlias } from '../core/router.js';
+import { buildCampus, fitViewSize } from '../core/campus_model.js';
 import { escapeHTML } from '../core/sanitize.js';
 
 const API_BASE = '';
@@ -60,14 +67,20 @@ let _transitioning = false;
 let _transitionWatchdog = null;   // fail-safe timer for _transitioning (see _animateDrillDown)
 
 // Particle flow
-let _flowGroups = [];   // [{ instMesh, curve, count, speed, t[] }]
+let _flowGroups = [];
+
+// P4-B1: campus from config/design/site_plan.yml (null = legacy scene)
+let _campus = null;
+let _viewSize = 95;
+const LEGACY_VIEW_SIZE = 95;   // [{ instMesh, curve, count, speed, t[] }]
 
 // FPS HUD
 let _fpsBuffer = [];
 let _lastFrameTs = 0;
 
 // ─── HTML escape ─────────────────────────────────────────────────
-function _esc(s) { return String(s ?? ''); }
+// P4-B1: labels now come from the site-plan API; escape them.
+function _esc(s) { return escapeHTML(String(s ?? '')); }
 
 // ─── Status badge ────────────────────────────────────────────────
 function _setStatus(text, tone) {
@@ -77,7 +90,231 @@ function _setStatus(text, tone) {
 }
 
 // ─── Build the scene (production, glass-panel) ───────────────────
+// ─── P4-B1: campus scene from the site plan (ADR-026) ───────────
+// Geometry comes from GET /api/design/site-plan through
+// core/campus_model.js. Footprints and positions are the plan's
+// (assumptions, decision D5); heights are presentation values. Unit
+// counts (70 generators, 12 BESS blocks) come from their owners.
+const CAMPUS_COL = Object.freeze({
+    ground: 0x0A0D11, lot: 0x141B22, setback: 0x2A3440, pad: 0x161C23,
+    glass: 0x00B8D4, edge: 0x00B8D4, design: 0x9AA8B8, neutral: 0x3A4452,
+    generator: 0xB38A2E, bess: 0x3F8F6B, pathA: 0x00B8D4, pathB: 0xA78BFA,
+});
+
+function _isoCamera(width, height, viewSize, target) {
+    const aspect = width / height;
+    const cam = new THREE.OrthographicCamera(
+        (-viewSize * aspect) / 2, (viewSize * aspect) / 2,
+         viewSize / 2,             -viewSize / 2,
+        -400, 800,
+    );
+    const az = THREE.MathUtils.degToRad(30);
+    const el = THREE.MathUtils.degToRad(30);
+    const r = 160;
+    cam.position.set(
+        target.x + r * Math.cos(el) * Math.sin(az),
+        target.y + r * Math.sin(el),
+        target.z + r * Math.cos(el) * Math.cos(az),
+    );
+    cam.lookAt(target);
+    cam.userData = { _origPos: cam.position.clone(), _origLook: target.clone() };
+    return cam;
+}
+
+function _edgeBox(scene, geo, pos, color, opacity, dashed = false) {
+    const mat = dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: 1.2, gapSize: 0.7, transparent: true, opacity })
+        : new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), mat);
+    if (dashed) e.computeLineDistances();
+    e.position.copy(pos);
+    scene.add(e);
+    return e;
+}
+
+function _buildCampusScene(width, height, campus) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0B0D10);
+
+    // Lights: soft sky fill + one shadow-casting key (sun from the south-west).
+    scene.add(new THREE.HemisphereLight(0x9fb4c8, 0x0b0d10, 0.55));
+    const key = new THREE.DirectionalLight(0xdcecff, 1.15);
+    key.position.set(-40, 70, 45);
+    key.castShadow = true;
+    const half = Math.max(campus.lot.sx, campus.lot.sz) * 0.6;
+    Object.assign(key.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 260 });
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+    key.shadow.mapSize.set(narrow ? 1024 : 2048, narrow ? 1024 : 2048);
+    key.shadow.bias = -0.0008;
+    key.shadow.radius = 3;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x00B8D4, 0.2);
+    rim.position.set(50, 25, -40);
+    scene.add(rim);
+
+    // Ground, lot and setback line.
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(campus.lot.sx * 1.6, campus.lot.sz * 2.2),
+        new THREE.MeshStandardMaterial({ color: CAMPUS_COL.ground, roughness: 0.95, metalness: 0 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.06;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const lot = new THREE.Mesh(
+        new THREE.PlaneGeometry(campus.lot.sx, campus.lot.sz),
+        new THREE.MeshStandardMaterial({ color: CAMPUS_COL.lot, roughness: 0.9, metalness: 0.05 }),
+    );
+    lot.rotation.x = -Math.PI / 2;
+    lot.position.y = -0.03;
+    lot.receiveShadow = true;
+    scene.add(lot);
+    if (campus.buildable) {
+        const b = campus.buildable;
+        const pts = [
+            [b.cx - b.sx / 2, b.cz - b.sz / 2], [b.cx + b.sx / 2, b.cz - b.sz / 2],
+            [b.cx + b.sx / 2, b.cz + b.sz / 2], [b.cx - b.sx / 2, b.cz + b.sz / 2],
+            [b.cx - b.sx / 2, b.cz - b.sz / 2],
+        ].map(([x, z]) => new THREE.Vector3(x, 0.02, z));
+        const line = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineDashedMaterial({ color: CAMPUS_COL.setback, dashSize: 1.5, gapSize: 1, transparent: true, opacity: 0.9 }),
+        );
+        line.computeLineDistances();
+        scene.add(line);
+    }
+
+    // Buildings and pads.
+    const drill = {};
+    for (const bx of campus.boxes) {
+        const geo = new THREE.BoxGeometry(bx.sx, bx.h, bx.sz);
+        const pos = new THREE.Vector3(bx.cx, bx.h / 2, bx.cz);
+        let mat;
+        let mesh;
+        if (bx.kind === 'building') {
+            const isD = bx.id === 'building_d';
+            const isC = bx.id === 'building_c';
+            mat = new THREE.MeshStandardMaterial({
+                color: isD ? CAMPUS_COL.design : (isC ? CAMPUS_COL.neutral : CAMPUS_COL.glass),
+                metalness: isC ? 0.2 : 0.6, roughness: isC ? 0.7 : 0.25,
+                transparent: true, opacity: isD ? 0.14 : (isC ? 0.55 : 0.22),
+                emissive: isC ? 0x000000 : 0x002430, emissiveIntensity: isC ? 0 : 0.6,
+            });
+            mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = !isD;
+            _edgeBox(scene, geo, pos, isD ? CAMPUS_COL.design : (isC ? CAMPUS_COL.neutral : CAMPUS_COL.edge),
+                isD ? 0.7 : 0.95, isD);
+        } else {
+            const sub = /sub/.test(bx.id);
+            mat = new THREE.MeshStandardMaterial({
+                color: sub ? 0x1E262F : CAMPUS_COL.pad, roughness: 0.85, metalness: 0.1,
+                // Drillable pad (Phase 1 yard) glows cyan on hover only.
+                emissive: bx.drillId ? 0x00B8D4 : 0x000000, emissiveIntensity: 0,
+            });
+            mesh = new THREE.Mesh(geo, mat);
+            mesh.receiveShadow = true;
+            _edgeBox(scene, geo, pos, CAMPUS_COL.setback, 0.8);
+        }
+        mesh.position.copy(pos);
+        mesh.userData = {
+            id: bx.drillId || bx.id, displayName: bx.displayName,
+            clickable: !!bx.drillId, baseEmissive: mat.emissiveIntensity,
+        };
+        scene.add(mesh);
+        if (bx.drillId) drill[bx.drillId] = mesh;
+    }
+
+    // Counted units, one instance each (InstancedMesh per kind and path).
+    const dummy = new THREE.Object3D();
+    const unitGroups = [
+        ['generator', 'a', CAMPUS_COL.generator, CAMPUS_COL.pathA],
+        ['generator', 'b', CAMPUS_COL.generator, CAMPUS_COL.pathB],
+        ['bess', 'a', CAMPUS_COL.bess, CAMPUS_COL.pathA],
+        ['bess', 'b', CAMPUS_COL.bess, CAMPUS_COL.pathB],
+    ];
+    for (const [kind, path, color, rimColor] of unitGroups) {
+        const list = (campus.units[kind] || []).filter((u) => u.path === path);
+        if (!list.length) continue;
+        const geo = new THREE.BoxGeometry(1, 1, 1);
+        const mat = new THREE.MeshStandardMaterial({
+            color, roughness: 0.55, metalness: 0.35,
+            emissive: rimColor, emissiveIntensity: 0.08,
+        });
+        const inst = new THREE.InstancedMesh(geo, mat, list.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        list.forEach((u, i) => {
+            dummy.position.set(u.cx, u.h / 2, u.cz);
+            dummy.scale.set(u.sx, u.h, u.sz);
+            dummy.updateMatrix();
+            inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.userData = { kind, path, count: list.length };
+        scene.add(inst);
+    }
+
+    const anchor = (k) => {
+        const a = campus.anchors[k];
+        return a ? new THREE.Vector3(a.x, a.y, a.z) : new THREE.Vector3();
+    };
+    _buildings = ['yard', 'building_a', 'building_b', 'building_d']
+        .filter((k) => drill[k])
+        .map((k) => ({
+            mesh: drill[k], edges: null, id: k, displayName: drill[k].userData.displayName,
+            anchor: anchor(k), cardEl: null,
+        }));
+
+    _viewSize = fitViewSize(campus.fit, width / height);
+    const cam = _isoCamera(width, height, _viewSize, new THREE.Vector3(0, 0, 0));
+    return { scene, camera: cam };
+}
+
+function _setupCampusFlow(scene, campus) {
+    _flowGroups = [];
+    const v = (p) => new THREE.Vector3(p.x, p.y, p.z);
+    const curveOf = (f) => {
+        const a = v(f.from);
+        const b = v(f.to);
+        const mid = new THREE.Vector3((a.x + b.x) / 2, Math.max(a.y, b.y) + 6, (a.z + b.z) / 2);
+        return new THREE.CatmullRomCurve3([a, mid, b]);
+    };
+    const particleGeo = new THREE.SphereGeometry(0.35, 10, 8);
+    const particleMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.95 });
+    for (const f of campus.flows) {
+        const curve = curveOf(f);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
+        if (f.design) {
+            const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+                color: 0x6a7a8b, dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0.5,
+            }));
+            line.computeLineDistances();
+            scene.add(line);
+            continue;   // design: no animated flow
+        }
+        scene.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x00B8D4, transparent: true, opacity: 0.2 })));
+        const n = 14;
+        const inst = new THREE.InstancedMesh(particleGeo, particleMat, n);
+        inst.frustumCulled = false;
+        scene.add(inst);
+        _flowGroups.push({ instMesh: inst, curve, count: n, speed: 0.12, t: Array.from({ length: n }, (_, i) => i / n) });
+    }
+}
+
+async function _fetchCampus() {
+    try {
+        const r = await fetch(`${API_BASE}/api/design/site-plan`);
+        if (!r.ok) return null;
+        return buildCampus(await r.json());
+    } catch (e) {
+        console.warn('[mission_control] site plan unavailable, legacy scene:', e);
+        return null;
+    }
+}
+
 function _buildScene(width, height) {
+    if (_campus) return _buildCampusScene(width, height, _campus);
+    _viewSize = LEGACY_VIEW_SIZE;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0B0D10);
 
@@ -790,7 +1027,7 @@ function _onPointerMove(e) {
         return;
     }
     if (_hovered) {
-        _hovered.material.emissiveIntensity = _hovered === _buildings[0].mesh ? 0 : 0.6;
+        _hovered.material.emissiveIntensity = _hovered.userData?.baseEmissive ?? (_hovered === _buildings[0].mesh ? 0 : 0.6);
         _renderer.domElement.style.cursor = 'default';
     }
     _hovered = next;
@@ -994,7 +1231,9 @@ function _resize() {
     if (w === 0) return;
     _renderer.setSize(w, h, false);
     const aspect = w / h;
-    const viewSize = 95;
+    // P4-B1: the campus is framed for the current aspect (fit both axes).
+    if (_campus) _viewSize = fitViewSize(_campus.fit, aspect);
+    const viewSize = _viewSize;
     _camera.left   = (-viewSize * aspect) / 2;
     _camera.right  = ( viewSize * aspect) / 2;
     _camera.top    =  viewSize / 2;
@@ -1028,10 +1267,25 @@ async function _boot() {
         const h = canvas.clientHeight || wrap.clientHeight || 540;
         _renderer.setSize(w, h, false);
 
+        // P4-B1: campus from the site plan; legacy scene if unavailable.
+        _campus = await _fetchCampus();
+        if (_campus) {
+            _renderer.shadowMap.enabled = true;
+            _renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            _renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            _renderer.toneMappingExposure = 1.05;
+        }
         const built = _buildScene(w, h);
         _scene = built.scene;
         _camera = built.camera;
-        _setupPowerFlow(_scene);
+        if (_campus) {
+            _setupCampusFlow(_scene, _campus);
+            // Static geometry: render the shadow map once, not every frame.
+            _renderer.shadowMap.autoUpdate = false;
+            _renderer.shadowMap.needsUpdate = true;
+        } else {
+            _setupPowerFlow(_scene);
+        }
 
         _raycaster = new THREE.Raycaster();
         _pointer = new THREE.Vector2();
@@ -1055,7 +1309,9 @@ async function _boot() {
         document.addEventListener('hermes:cmms-alert', _hermesAlertHandler);
         document.addEventListener('hermes:agent-consensus', _hermesAlertHandler);
 
-        _setStatus(`ready · three.js r${THREE.REVISION} · 4 buildings · live data via Hermes WS`, 'ok');
+        _setStatus(_campus
+            ? `ready · three.js r${THREE.REVISION} · site plan: ${_campus.counts.generators} gensets, ${_campus.counts.bess} BESS · heights illustrative`
+            : `ready · three.js r${THREE.REVISION} · legacy scene (site plan unavailable)`, 'ok');
 
         _lastFrameTs = 0;
         _fpsBuffer = [];

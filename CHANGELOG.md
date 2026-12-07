@@ -13,6 +13,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P4-B1 (2026-12-07): campus 3D from the site plan
+
+Base `cacf13b`. First lot of P4-B (real-time campus).
+
+- The home campus is now drawn from `GET /api/design/site-plan`
+  (ADR-026) through a new pure module `core/campus_model.js`: lot and
+  setback line, Buildings A to D, plant pads, 70 generators and 12 BESS
+  blocks as instanced meshes (path A rim cyan, path B violet), Phase 1
+  power flow from the 27.5 kV substation, Building D as a dashed design
+  volume fed by a dashed line from the 35 kV substation.
+- Footprints and positions are the plan's; heights are presentation
+  values in `HEIGHTS_M`, stated as such in the status line ("heights
+  illustrative").
+- Rendering: hemisphere sky light, one shadow-casting key light with
+  PCF soft shadows rendered once (static scene, `autoUpdate = false`),
+  ACES filmic tone mapping. Shadow map 1024 under 640 px, 2048 above.
+- The view frames the whole lot for the canvas aspect (wide desktop,
+  1536 px, 440 px phone); the old fixed frustum cut the lot at 1536.
+- Drill targets unchanged (A, B, D, yard). The yard is now the Phase 1
+  utility substation pad.
+- The hand-placed scene stays as the fallback when the site plan cannot
+  be fetched.
+- Tooltip text is escaped (labels now come from the API).
+- **DC-EPMS-082 RESOLVED**: the campus no longer draws the old yard.
+- **DC-EPMS-087 (LOW, open)**: one vitest test fails intermittently on
+  Windows (2 of 15 runs on 2026-12-07, never on Linux); not yet
+  identified. The apply script now runs vitest with the JSON reporter as
+  well and prints any failed test by name.
+- Fences: `tests/frontend/campus_model.test.js` (11), one cross-language
+  test in `tests/test_site_plan.py` that the drill ids exist in the plan.
+- Not measured: fps on the G14 and the iPhone. Headless SwiftShader only
+  (18 fps there with per-frame shadows before the shadow map was made
+  static).
+- Floors (Linux): pytest 2315 passed on legacy and v2 (+1); vitest
+  1064 / 66 files (+11, +1 file).
+
 ### Polish P3-C (2026-12-07): campus site plan (ADR-026)
 
 Base `541de0c`. Operator decision D5: no real parcel; Claude proposes the
