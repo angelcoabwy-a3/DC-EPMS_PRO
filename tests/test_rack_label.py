@@ -8,6 +8,7 @@ that explain the correction may still quote it.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
@@ -19,18 +20,29 @@ ALLOWED = {
     "docs/design/NETWORK_DESIGN.md",
     "tests/test_rack_label.py",
 }
-SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "_legacy_backup", "data", "logs"}
+SKIP_DIRS = {
+    "node_modules",
+    "__pycache__",
+    "_legacy_backup",
+    "data",
+    "logs",
+    "build",
+    "dist",
+    "out",
+}
 SUFFIXES = {".py", ".js", ".html", ".css", ".yml", ".yaml", ".md", ".json", ".toml"}
 
 
 def _files():
-    for p in ROOT.rglob("*"):
-        if not p.is_file() or p.suffix not in SUFFIXES:
-            continue
-        rel = p.relative_to(ROOT)
-        if set(rel.parts) & SKIP_DIRS:
-            continue
-        yield rel
+    # os.walk with pruning: never descend into .venv, node_modules or other
+    # heavy folders. DC-EPMS-093: the first version used rglob and filtered
+    # afterwards, so on the operator's Windows checkout it stat-ed every
+    # file in .venv and hit the 30 s pytest timeout.
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
+        for name in filenames:
+            if os.path.splitext(name)[1] in SUFFIXES:
+                yield (Path(dirpath) / name).relative_to(ROOT)
 
 
 def test_no_nvl144_label_outside_history():

@@ -13,6 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fix (2026-12-07): rack label fence timed out on Windows (DC-EPMS-093)
+
+Base `f175900`.
+
+- **DC-EPMS-093 RESOLVED**: the operator's apply run of the DC-EPMS-090
+  lot stopped at `tests/test_rack_label.py::test_no_nvl144_label_outside_history`
+  with the 30 s pytest timeout. The fence used `Path.rglob("*")` and
+  filtered folders afterwards, so it stat-ed every file under `.venv` and
+  `node_modules` on the Windows checkout (the sandbox has a much smaller
+  tree, so it passed there in under a second). It now walks with
+  `os.walk` and prunes `.venv`, `node_modules`, hidden folders and other
+  heavy folders before descending. Lesson: a repository scan in a test
+  must prune, not filter.
+
 ### Polish DC-EPMS-090 (2026-12-07): Building D racks are GB300 NVL72, 200 kW provisioned (decision D13)
 
 Base `47b4e13`.
