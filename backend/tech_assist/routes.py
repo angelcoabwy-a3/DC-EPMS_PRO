@@ -255,11 +255,13 @@ async def dictate_closure(
     from backend.rbac import require_actor_role
 
     require_actor_role(body.actor_role, 5, "dictating a WO closure")
+    from backend.auth.session_context import effective_identity
+
     cp = _get_closure_processor(request)
     try:
         result = await cp.process(
             wo_id=work_order_id,
-            cet_id=body.cet_id,
+            cet_id=effective_identity(body.cet_id),  # DC-EPMS-084
             notes_text=body.notes_text,
             audio_bytes=None,
             complete_wo=body.complete_wo,

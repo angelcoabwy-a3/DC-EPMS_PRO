@@ -330,16 +330,19 @@ async def approve_wo(
     wo_id: str,
     body: ApproveRejectRequest,
 ) -> dict[str, Any]:
-    # F3-1: RBAC gate -- only SENIOR_TECH_L5 / SME_L6 may approve a WO.
-    # The role is a client-supplied claim (no auth layer yet -- audit F3);
-    # a missing / TECH_L4 actor_role is rejected with HTTP 403.
+    # F3-1 + DC-EPMS-084: only SENIOR_TECH_L5 / SME_L6 may approve a WO.
+    # Role AND signing identity come from the session (ADR-025); the body
+    # actor_role / cet_id count only in local development. Fail-closed.
+    from backend.auth.session_context import effective_identity, effective_role
+
     try:
-        assert_can_approve_work_order(body.actor_role)
+        assert_can_approve_work_order(effective_role(body.actor_role) or "")
     except RBACDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e)) from e
+    cet_id = effective_identity(body.cet_id)
     repo = _get_repo(request)
     try:
-        wo = await repo.transition_status_async(wo_id, "approved", body.cet_id)
+        wo = await repo.transition_status_async(wo_id, "approved", cet_id)
     except WorkOrderNotFoundError:
         raise HTTPException(status_code=404, detail=f"work_order '{wo_id}' not found") from None
     except WorkOrderStateConflictError as e:
@@ -365,20 +368,24 @@ async def reject_wo(
     wo_id: str,
     body: ApproveRejectRequest,
 ) -> dict[str, Any]:
-    # F3-1: RBAC gate -- rejecting a WO is an approval-authority decision,
-    # gated to SENIOR_TECH_L5 / SME_L6 like approve.
+    # F3-1 + DC-EPMS-084: rejecting a WO is an approval-authority decision,
+    # gated to SENIOR_TECH_L5 / SME_L6 like approve; role and identity
+    # from the session (ADR-025).
+    from backend.auth.session_context import effective_identity, effective_role
+
     try:
-        assert_can_approve_work_order(body.actor_role)
+        assert_can_approve_work_order(effective_role(body.actor_role) or "")
     except RBACDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e)) from e
     if not body.rejection_reason:
         raise HTTPException(status_code=400, detail="rejection_reason required for reject")
+    cet_id = effective_identity(body.cet_id)
     repo = _get_repo(request)
     try:
         wo = await repo.transition_status_async(
             wo_id,
             "rejected",
-            body.cet_id,
+            cet_id,
             rejection_reason=body.rejection_reason,
         )
     except WorkOrderNotFoundError:

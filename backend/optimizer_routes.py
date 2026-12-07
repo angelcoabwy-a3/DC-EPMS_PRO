@@ -232,12 +232,18 @@ def _require_sme_l6(actor_role: str, action: str) -> None:
     """Stricter than ``require_actor_role`` — actor_role MUST be present
     AND rank ≥ SME_L6. The optimizer endpoints actuate critical control
     surfaces; the enforce-when-present policy is not appropriate here."""
-    if not actor_role:
+    # DC-EPMS-084: a verified session supplies the role (ADR-025); the
+    # "must be present" rule applies to the body claim only in local
+    # development (no token AND gate off).
+    from backend.auth.session_context import current_claims, effective_role
+
+    role = effective_role(actor_role)
+    if current_claims() is None and not role:
         raise HTTPException(
             status_code=400,
             detail=f"actor_role required for {action} (no enforce-when-present here)",
         )
-    require_actor_role(actor_role, RANK_SME_L6, action)
+    require_actor_role(role, RANK_SME_L6, action)
 
 
 def _refuse_safety_veto(qp: QueuedProposal) -> None:
@@ -389,6 +395,16 @@ async def approve_proposal(
     recorded, and the approval (incl. the BMS write result) is returned.
     """
     _require_sme_l6(body.actor_role, "Optimizer approval")
+    # DC-EPMS-084: decision identity from the session (ADR-025).
+    from backend.auth.session_context import cmms_role_for, current_claims, effective_identity
+
+    _claims = current_claims()
+    body = body.model_copy(
+        update={
+            "operator_id": effective_identity(body.operator_id),
+            **({"actor_role": cmms_role_for(_claims.role)} if _claims is not None else {}),
+        }
+    )
     if not body.confirm_ashrae:
         raise HTTPException(
             status_code=400,
@@ -493,6 +509,16 @@ async def reject_proposal(
     write is attempted.
     """
     _require_sme_l6(body.actor_role, "Optimizer rejection")
+    # DC-EPMS-084: decision identity from the session (ADR-025).
+    from backend.auth.session_context import cmms_role_for, current_claims, effective_identity
+
+    _claims = current_claims()
+    body = body.model_copy(
+        update={
+            "operator_id": effective_identity(body.operator_id),
+            **({"actor_role": cmms_role_for(_claims.role)} if _claims is not None else {}),
+        }
+    )
 
     svc = _get_optimizer_service(request)
     log_ = _get_approval_log(request)

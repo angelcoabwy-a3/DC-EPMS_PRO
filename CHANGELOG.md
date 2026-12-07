@@ -13,6 +13,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### DC-EPMS-084 (2026-12-06): every approval takes role and identity from the session (ADR-025)
+
+Base `e3b8b8c`. Operator GO: all approval surfaces at once.
+
+- **DC-EPMS-084 RESOLVED** (HIGH, worse than registered): besides the
+  body-declared role, `rbac.require_actor_role` was enforce-when-present,
+  so a request with NO role passed the gate (copilot draft approve, which
+  dispatches the draft's commands, among others); identities (`cet_id`,
+  `operator`, `witness`) came from the body, so the two-person witness rule
+  could be met by typing a second name; the architect sign / generate
+  resolvers read only the Authorization header and fell back to body
+  claims under the HMI's cookie session.
+- `backend/auth/session_context.py`: `SessionContextMiddleware` verifies
+  the session (header or cookie) once per request and publishes the
+  claims in a ContextVar; `effective_role` / `effective_identity` /
+  `resolve_claims` give every gate one rule: session decides, invalid
+  token or gate-on without session is 401, body claims only in local
+  development (no token AND gate off). IAM to CMMS role table in ADR-025.
+- Gates moved: rbac.require_actor_role (all its callers), main
+  _require_actor_role, CMMS WO approve / reject (signing identity),
+  copilot draft approve / reject, procedure generate / activate,
+  architect sign / generate, optimizer approve / reject, LOTO audit,
+  tech-assist closure, procedure start / advance / abort, witness sign /
+  reject.
+- Live check with the gate on: technician + body SME_L6 is 403 on copilot
+  approve and WO approve; Safety Officer passes; no session is 401;
+  OT-CTL-04 PASS.
+- Floors (Linux): pytest 2278 passed on legacy and v2 (+22), 3
+  pre-existing optimizer errors; vitest 1015 / 63 files.
+  `tests/test_session_rbac_084.py`: 10 of 22 fail on the old gates.
+- Policy note: L1_OPERATOR maps to no CMMS role, so it can no longer
+  create a work order, an incident, a scenario run or a what-if by
+  omitting the claim (ADR-025).
+
 ### Polish P1-D + P1-E (2026-12-06): BMS write authorization, OT Security control surface
 
 Base `2f28682`. Operator GO.

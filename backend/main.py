@@ -936,6 +936,15 @@ from backend.auth.session_gate import (  # noqa: E402
 
 app.add_middleware(SessionGateMiddleware)
 
+# DC-EPMS-084 / ADR-025: verify the session once per request and publish
+# its claims to every authorization gate (rbac.require_actor_role, the
+# CMMS, copilot, procedure, LOTO and witness routes). Role and identity
+# come from the session; a body actor_role is read only in local
+# development (no token AND gate off).
+from backend.auth.session_context import SessionContextMiddleware  # noqa: E402
+
+app.add_middleware(SessionContextMiddleware)
+
 
 # --------------------------------------------------------------
 # Stale-module guard: browsers heuristically cache ES modules and
@@ -3320,13 +3329,18 @@ try:
     _witness_router = APIRouter(prefix="/api/witness", tags=["witness"])
 
     # F3-3: RBAC gate for the state-mutating procedure + witness endpoints.
+    from backend.auth.session_context import effective_identity as _effective_identity
     from backend.cmms_models import role_rank as _role_rank
 
     def _require_actor_role(body: dict, min_rank: int, action: str) -> None:
-        """Reject a request whose payload actor_role is below min_rank.
-        No auth layer exists yet -- the role is a client-supplied claim
-        (audit F3); a missing / unknown role is rejected fail-closed."""
-        role = (body or {}).get("actor_role")
+        """Reject a request whose role is below min_rank, fail-closed.
+
+        DC-EPMS-084: the role is the session's (mapped to the CMMS
+        ladder, ADR-025); the body actor_role is read only in local
+        development (no token AND gate off)."""
+        from backend.auth.session_context import effective_role
+
+        role = effective_role((body or {}).get("actor_role"))
         if _role_rank(role) < min_rank:
             raise HTTPException(
                 status_code=403,
@@ -3379,7 +3393,7 @@ try:
         pre_condition_results  -  operator clicks 'Advance' to proceed
         if all pre-conditions are OK."""
         _require_actor_role(body, 5, "starting a procedure")
-        operator = body.get("operator", "anonymous")
+        operator = _effective_identity(body.get("operator"))  # DC-EPMS-084
         try:
             ex = await _proc_orch.start_procedure(procedure_id, operator)
             from dataclasses import asdict
@@ -3398,7 +3412,7 @@ try:
         Will block at any requires_witness step until a second operator
         signs at /api/witness."""
         _require_actor_role(body, 4, "advancing a procedure")
-        operator = body.get("operator", "anonymous")
+        operator = _effective_identity(body.get("operator"))  # DC-EPMS-084
         try:
             ex = await _proc_orch.advance_to_in_progress(exec_id, operator)
             from dataclasses import asdict
@@ -3415,7 +3429,7 @@ try:
     async def abort_execution(exec_id: str, body: dict):
         """Operator-triggered emergency abort."""
         _require_actor_role(body, 4, "aborting a procedure")
-        operator = body.get("operator", "anonymous")
+        operator = _effective_identity(body.get("operator"))  # DC-EPMS-084
         reason = body.get("reason", "no_reason_provided")
         try:
             ex = await _proc_orch.abort_now(exec_id, operator, reason)
@@ -3451,7 +3465,9 @@ try:
     async def sign_witness(request_id: str, body: dict):
         """Witness operator signs the request. Identity must differ from initiator."""
         _require_actor_role(body, 5, "signing a witness request")
-        witness_id = body.get("witness", "")
+        # DC-EPMS-084: the witness is the session user, so the two-person
+        # rule (IdentityCollisionError) needs two real accounts.
+        witness_id = _effective_identity(body.get("witness"), default="")
         try:
             req = _witness_store.sign(request_id, witness_id)
             return _serialize_witness(req)
@@ -3467,7 +3483,7 @@ try:
     @_witness_router.post("/{request_id}/reject")
     async def reject_witness(request_id: str, body: dict):
         _require_actor_role(body, 5, "rejecting a witness request")
-        witness_id = body.get("witness", "")
+        witness_id = _effective_identity(body.get("witness"), default="")
         reason = body.get("reason", "no_reason_provided")
         try:
             req = _witness_store.reject(request_id, witness_id, reason)

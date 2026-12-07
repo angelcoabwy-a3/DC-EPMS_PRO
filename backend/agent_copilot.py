@@ -1070,10 +1070,15 @@ async def approve_draft(draft_id: str, req: DraftActionRequest) -> dict:
     is filtered through the same validation (safety bounds, rate limits,
     alarm preconditions) that operator-originated writes pass through.
     """
+    from backend.auth.session_context import effective_identity
     from backend.rbac import require_actor_role
 
+    # DC-EPMS-084 / ADR-025: approving dispatches the draft's commands.
+    # Role and approver identity come from the session; with a session the
+    # body actor_role / operator are ignored.
     require_actor_role(req.actor_role, 5, "approving a copilot draft")
-    draft = DraftStore.approve(draft_id, req.operator)
+    operator = effective_identity(req.operator)
+    draft = DraftStore.approve(draft_id, operator)
     if draft is None:
         raise HTTPException(
             status_code=409,
@@ -1088,7 +1093,7 @@ async def approve_draft(draft_id: str, req: DraftActionRequest) -> dict:
         for cmd in draft.commands:
             outcome = await _execute_drafted_command(
                 command=cmd,
-                operator=req.operator,
+                operator=operator,
                 draft_id=draft_id,
             )
             execution_log.append(outcome)
@@ -1116,12 +1121,13 @@ async def approve_draft(draft_id: str, req: DraftActionRequest) -> dict:
 async def reject_draft(draft_id: str, req: DraftActionRequest) -> dict:
     """Operator rejects the draft with a reason. The reason is recorded
     so future v6 retraining cycles can use it as a hard-negative signal."""
+    from backend.auth.session_context import effective_identity
     from backend.rbac import require_actor_role
 
     require_actor_role(req.actor_role, 5, "rejecting a copilot draft")
     if not req.reason:
         raise HTTPException(status_code=400, detail="reason required for reject")
-    draft = DraftStore.reject(draft_id, req.operator, req.reason)
+    draft = DraftStore.reject(draft_id, effective_identity(req.operator), req.reason)
     if draft is None:
         raise HTTPException(
             status_code=409,

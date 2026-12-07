@@ -61,6 +61,7 @@ from backend.agents.procedure_architect import (
     ProcedureDraft,
     audit_procedure_safety,
 )
+from backend.auth.session_context import effective_role
 from backend.cmms_models import RBACDeniedError
 from backend.procedure_engine import InvalidTransitionError, promote_procedure
 from backend.procedure_generator import compile_procedure
@@ -104,7 +105,8 @@ def generate_procedure(req: GenerateRequest) -> dict[str, Any]:
             req.asset_id,
             req.procedure_class,
             anomaly_profile=req.anomaly_profile,
-            author_role=req.actor_role or "TECH_L4",
+            # DC-EPMS-084: stamped from the session role when there is one.
+            author_role=effective_role(req.actor_role) or "TECH_L4",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -125,13 +127,16 @@ def activate_procedure(procedure_id: str, req: ActivateRequest) -> dict[str, Any
             status_code=400,
             detail=f"path procedure_id {procedure_id!r} does not match body {body_id!r}",
         )
+    # DC-EPMS-084: the promoting role is the session's (ADR-025); the body
+    # actor_role counts only in local development.
+    role = effective_role(req.actor_role)
     try:
-        promoted = promote_procedure(req.procedure, req.actor_role)
+        promoted = promote_procedure(req.procedure, role or "")
     except RBACDeniedError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except InvalidTransitionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    log.info("[procedure_routes] %s promoted to ACTIVE by %s", procedure_id, req.actor_role)
+    log.info("[procedure_routes] %s promoted to ACTIVE by %s", procedure_id, role)
     return promoted
 
 
@@ -243,25 +248,18 @@ def _resolve_signer_identity(
 ) -> tuple[str, str, bool]:
     """Return ``(operator_id, role, jwt_authenticated)``.
 
-    JWT path takes precedence; we never fall back from a malformed
-    JWT to body claims. If the Authorization header is present but
-    invalid, raises HTTPException(401) -- partial trust is more
-    dangerous than refusal.
+    DC-EPMS-084: the session is read from the request context (header OR
+    the httpOnly cookie the HMI uses), not only from an Authorization
+    header. A session decides; the body identity is used only in local
+    development (no token AND gate off). Never falls back from an invalid
+    token to body claims -- partial trust is more dangerous than refusal.
     """
-    if not authorization:
-        return body_operator_id, (body_actor_role or "operator"), False
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Authorization must use Bearer scheme")
-    token = authorization[len("Bearer ") :].strip()
-    if not token:
-        raise HTTPException(401, "empty bearer token")
-    from backend.auth.jwt_handler import TokenError, verify_token
     from backend.auth.models import Role, role_at_least
+    from backend.auth.session_context import resolve_claims
 
-    try:
-        claims = verify_token(token)
-    except TokenError as exc:
-        raise HTTPException(401, f"invalid token: {exc}") from exc
+    claims = resolve_claims(authorization)
+    if claims is None:
+        return body_operator_id, (body_actor_role or "operator"), False
     # Signing requires SAFETY_OFFICER at minimum (Epic 10 spec).
     if not role_at_least(claims.role, Role.SAFETY_OFFICER):
         raise HTTPException(
@@ -278,22 +276,15 @@ def _resolve_author_identity(
 ) -> tuple[str, bool]:
     """Identity gate for /generate endpoints. L2_TECHNICIAN+ may
     author drafts; L1_OPERATOR cannot. Returns ``(role, jwt_auth)``.
-    Body fallback retained for backward compat with pre-Epic-10
-    callers."""
-    if not authorization:
-        return (body_actor_role or "operator"), False
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Authorization must use Bearer scheme")
-    token = authorization[len("Bearer ") :].strip()
-    if not token:
-        raise HTTPException(401, "empty bearer token")
-    from backend.auth.jwt_handler import TokenError, verify_token
-    from backend.auth.models import Role, role_at_least
 
-    try:
-        claims = verify_token(token)
-    except TokenError as exc:
-        raise HTTPException(401, f"invalid token: {exc}") from exc
+    DC-EPMS-084: session from header OR cookie; body fallback only in
+    local development (no token AND gate off)."""
+    from backend.auth.models import Role, role_at_least
+    from backend.auth.session_context import resolve_claims
+
+    claims = resolve_claims(authorization)
+    if claims is None:
+        return (body_actor_role or "operator"), False
     if not role_at_least(claims.role, Role.L2_TECHNICIAN):
         raise HTTPException(
             403,

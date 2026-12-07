@@ -116,6 +116,10 @@ async def post_audit(
     from backend.rbac import require_actor_role
 
     require_actor_role(body.actor_role, 4, "running a LOTO audit")
+    # DC-EPMS-084: the CET on duty is the session user (ADR-025).
+    from backend.auth.session_context import effective_identity
+
+    body = body.model_copy(update={"cet_on_duty": effective_identity(body.cet_on_duty)})
     log.info(
         "POST /api/loto/audit procedure=%s target=%s cet=%s",
         body.procedure_id,

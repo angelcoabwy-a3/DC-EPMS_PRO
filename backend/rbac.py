@@ -1,9 +1,11 @@
 """
 backend/rbac.py — claim-based RBAC gate (E2E audit finding F3-4).
 
-There is NO authentication layer in this platform (no login / token /
-session — see the E2E Security Audit). `actor_role` is a client-supplied
-*claim*, carried alongside `cet_id`, NOT a verified identity. This module
+DC-EPMS-084 / ADR-025: when the request carries a verified session
+(backend/auth/session_context.py), the role is the session's, mapped to
+the CMMS ladder, and the body `actor_role` is ignored. The policy below
+(enforce-when-present on a client-supplied claim) applies ONLY in local
+development: no session token AND the session gate off. This module
 is the shared authorization gate the ~12 mutating endpoints route through,
 extending the structural pattern of `b34efb1` (F3-1/2/3).
 
@@ -47,8 +49,15 @@ def require_actor_role(
         min_rank:   minimum acceptable rank (4 = TECH_L4, 5 = SENIOR, 6 = SME).
         action:     human-readable action name for the 403 detail.
     """
-    if not actor_role:
-        return  # no claim -> enforce-when-present skips
+    # DC-EPMS-084 / ADR-025: a verified session decides, whatever the body
+    # says; enforce-when-present survives only in local development (no
+    # token AND session gate off). Invalid token or gate on without a
+    # session -> 401 (raised by effective_role).
+    from backend.auth.session_context import current_claims, effective_role
+
+    actor_role = effective_role(actor_role)
+    if current_claims() is None and not actor_role:
+        return  # dev only: no claim -> not enforced
     if role_rank(actor_role) < min_rank:
         raise HTTPException(
             status_code=403,
