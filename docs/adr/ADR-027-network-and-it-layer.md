@@ -41,6 +41,12 @@ profile (networking, OT, cybersecurity).
 3. OT Security reads the model: OT-NET-02 passes only when the model loads
    and passes; new OT-NET-03 fails (high) if any conduit bypasses the DMZ.
    OT-NET-01 (no traffic inspection) stays open: nothing observes traffic.
+4. Addendum, polish P5-A2: `scripts/render_network_diagram.py` draws the
+   zones and conduits to `frontend/assets/img/design/network_zones.svg`
+   and writes the tables of `docs/design/NETWORK_DESIGN.md` between
+   generated markers. Its `--check` mode is a drift check run by the
+   apply scripts, so the diagram and the note cannot disagree with the
+   model.
 
 ## D10: GPU scale-out fabric technology
 

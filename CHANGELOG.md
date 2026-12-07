@@ -13,6 +13,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P5-A2 (2026-12-07): network zones diagram and design note (ADR-027 addendum)
+
+Base `fe340d8`.
+
+- **`scripts/render_network_diagram.py`**: reads the same payload as
+  `GET /api/design/network` and writes
+  `frontend/assets/img/design/network_zones.svg` (Purdue-style levels,
+  ten zones with SL-T, asset counts, OT network topology and computed
+  switch counts, eight conduits with flow arrows, the forbidden path A to
+  path B pair in red, the GPU fabric marked isolated, a conduit table and
+  the validator summary). Neutral palette; cyan and violet only on the
+  two electrical zones, whose networks really are per path.
+- **`docs/design/NETWORK_DESIGN.md`**: hand-written narrative (zones,
+  D10, D11, what the model checks, open items) plus a generated block
+  between markers with the zones, conduits, forbidden rules, OT networks,
+  fabric sizing and checks. No number in that block is typed by hand.
+- **Drift check**: `--check` fails when the SVG or the generated block
+  no longer matches the model; CRLF checkouts (Windows,
+  `core.autocrlf=true`) are not reported as drift. Added as the fourth
+  drift check of the apply scripts.
+- ADR-027 links both outputs (addendum 4). No new ADR; landing count
+  stays 26.
+- `tests/test_network_diagram.py` (18 tests).
+- Apply scripts: on success they now print the vitest totals from the
+  JSON report before deleting it. In P5-A1 the report was deleted on
+  success, so the operator could not read the file count afterwards
+  (reported by the assistant in the reply as available; it was not).
+
 ### Polish P5-A1 (2026-12-07): network and IT layer model (ADR-027)
 
 Base `b482ffb`. Operator decisions D10 (GPU scale-out: open multi-vendor

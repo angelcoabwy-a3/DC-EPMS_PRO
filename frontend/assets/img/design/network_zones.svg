@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1250 1062" width="1250" height="1062" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-label="A3-Alpha network zones and conduits, design concept">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9AA3AF"/></marker></defs>
+<rect width="1250" height="1062" fill="#0B0D10"/>
+<text x="40" y="32" font-size="18" font-weight="600" fill="#E4E7EB">A3-Alpha Toronto Area: network zones and conduits</text>
+<text x="40" y="54" font-size="12" fill="#8A93A0">DESIGN CONCEPT, simulated facility. Zones and SL-T follow decisions D10 and D11 (assumptions, not an IEC 62443-3-2 risk assessment). Generated from config/design/network.yml.</text>
+<rect x="30" y="86" width="970" height="124" fill="#11151A" rx="4"/>
+<text x="40" y="114" font-size="13" font-weight="600" fill="#E4E7EB">L4-5</text>
+<text x="40" y="132" font-size="10" fill="#8A93A0">Enterprise and</text>
+<text x="40" y="145" font-size="10" fill="#8A93A0">internet</text>
+<rect x="30" y="236" width="970" height="124" fill="#11151A" rx="4"/>
+<text x="40" y="264" font-size="13" font-weight="600" fill="#E4E7EB">L3.5</text>
+<text x="40" y="282" font-size="10" fill="#8A93A0">Industrial DMZ</text>
+<rect x="30" y="386" width="970" height="124" fill="#11151A" rx="4"/>
+<text x="40" y="414" font-size="13" font-weight="600" fill="#E4E7EB">L2-3</text>
+<text x="40" y="432" font-size="10" fill="#8A93A0">Supervisory</text>
+<text x="40" y="445" font-size="10" fill="#8A93A0">and site</text>
+<text x="40" y="458" font-size="10" fill="#8A93A0">operations</text>
+<rect x="30" y="576" width="970" height="124" fill="#11151A" rx="4"/>
+<text x="40" y="604" font-size="13" font-weight="600" fill="#E4E7EB">L1-2</text>
+<text x="40" y="622" font-size="10" fill="#8A93A0">Field and</text>
+<text x="40" y="635" font-size="10" fill="#8A93A0">control</text>
+<text x="1040" y="66" font-size="13" font-weight="600" fill="#E4E7EB">IT</text>
+<text x="1062" y="66" font-size="10" fill="#8A93A0">Compute and IT networks (outside</text>
+<text x="1062" y="78" font-size="10" fill="#8A93A0">the OT model)</text>
+<line class="conduit" data-id="C-01" x1="358.3" y1="583.9" x2="488.7" y2="502.1" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="404.5" y="534" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="423.5" y="547" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-01</text>
+<line class="conduit" data-id="C-02" x1="503.5" y1="582.5" x2="545.5" y2="503.5" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="505.5" y="534" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="524.5" y="547" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-02</text>
+<line class="conduit" data-id="C-03" x1="646.5" y1="582.5" x2="604.5" y2="503.5" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="606.5" y="534" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="625.5" y="547" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-03</text>
+<line class="conduit" data-id="C-04" x1="791.7" y1="583.9" x2="661.3" y2="502.1" stroke="#9AA3AF" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="707.5" y="534" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="726.5" y="547" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-04</text>
+<line class="conduit" data-id="C-05" x1="575" y1="392" x2="575" y2="354" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="556" y="364" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="575" y="377" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-05</text>
+<line class="conduit" data-id="C-06" x1="575" y1="242" x2="575" y2="204" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="556" y="214" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="575" y="227" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-06</text>
+<line class="conduit" data-id="C-07" x1="1036" y1="298" x2="669" y2="298" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="833.5" y="289" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="852.5" y="302" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-07</text>
+<line class="conduit" data-id="C-08" x1="1036" y1="148" x2="669" y2="148" stroke="#9AA3AF" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<rect x="833.5" y="139" width="38" height="17" rx="3" fill="#0B0D10" stroke="#5A6270"/><text x="852.5" y="152" text-anchor="middle" font-size="10.5" fill="#E4E7EB">C-08</text>
+<line class="forbidden" data-a="Z-OT-ELEC-A" data-b="Z-OT-ELEC-B" x1="364" y1="638" x2="382" y2="638" stroke="#E5484D" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M 367 632 L 379 644 M 367 644 L 379 632" stroke="#E5484D" stroke-width="2"/>
+<rect class="zone" data-id="Z-ENT" x="485" y="96" width="180" height="104" rx="5" fill="#1C2128" stroke="#5A6270" stroke-width="1.6"/>
+<text x="495" y="114" font-size="12" font-weight="600" fill="#E4E7EB">Z-ENT</text>
+<text x="495" y="130" font-size="9.5" fill="#8A93A0">Enterprise and internet</text>
+<text x="495" y="191" font-size="9.5" fill="#E4E7EB">SL-T n/a (outside OT model) | 0 assets</text>
+<rect class="zone" data-id="Z-DMZ" x="485" y="246" width="180" height="104" rx="5" fill="#1C2128" stroke="#5A6270" stroke-width="1.6"/>
+<text x="495" y="264" font-size="12" font-weight="600" fill="#E4E7EB">Z-DMZ</text>
+<text x="495" y="280" font-size="9.5" fill="#8A93A0">Industrial DMZ: DC-EPMS PRO,</text>
+<text x="495" y="292" font-size="9.5" fill="#8A93A0">historian, jump host</text>
+<text x="495" y="341" font-size="9.5" fill="#E4E7EB">SL-T 3 | 0 assets</text>
+<rect class="zone" data-id="Z-OT-SCADA" x="485" y="396" width="180" height="104" rx="5" fill="#1C2128" stroke="#5A6270" stroke-width="1.6"/>
+<text x="495" y="414" font-size="12" font-weight="600" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="495" y="430" font-size="9.5" fill="#8A93A0">Supervisory: BMS / EPMS panels</text>
+<text x="495" y="442" font-size="9.5" fill="#8A93A0">and master workstation</text>
+<text x="495" y="491" font-size="9.5" fill="#E4E7EB">dual-star, 2 switches (assumption)</text>
+<text x="495" y="479" font-size="9.5" fill="#E4E7EB">SL-T 2 | 7 assets</text>
+<rect class="zone" data-id="Z-OT-ELEC-A" x="182" y="586" width="180" height="104" rx="5" fill="#1C2128" stroke="#00B8D4" stroke-width="1.6"/>
+<text x="192" y="604" font-size="12" font-weight="600" fill="#E4E7EB">Z-OT-ELEC-A</text>
+<text x="192" y="620" font-size="9.5" fill="#8A93A0">Electrical path A: utility, MV,</text>
+<text x="192" y="632" font-size="9.5" fill="#8A93A0">generators, UPS, distribution,</text>
+<text x="192" y="644" font-size="9.5" fill="#8A93A0">Building D path A</text>
+<text x="192" y="681" font-size="9.5" fill="#E4E7EB">ring, 12 switches (assumption)</text>
+<text x="192" y="669" font-size="9.5" fill="#E4E7EB">SL-T 2 | 82 assets</text>
+<rect class="zone" data-id="Z-OT-ELEC-B" x="384" y="586" width="180" height="104" rx="5" fill="#1C2128" stroke="#A78BFA" stroke-width="1.6"/>
+<text x="394" y="604" font-size="12" font-weight="600" fill="#E4E7EB">Z-OT-ELEC-B</text>
+<text x="394" y="620" font-size="9.5" fill="#8A93A0">Electrical path B (independent</text>
+<text x="394" y="632" font-size="9.5" fill="#8A93A0">of path A)</text>
+<text x="394" y="681" font-size="9.5" fill="#E4E7EB">ring, 12 switches (assumption)</text>
+<text x="394" y="669" font-size="9.5" fill="#E4E7EB">SL-T 2 | 59 assets</text>
+<rect class="zone" data-id="Z-OT-MECH" x="586" y="586" width="180" height="104" rx="5" fill="#1C2128" stroke="#5A6270" stroke-width="1.6"/>
+<text x="596" y="604" font-size="12" font-weight="600" fill="#E4E7EB">Z-OT-MECH</text>
+<text x="596" y="620" font-size="9.5" fill="#8A93A0">Mechanical: chillers, pumps,</text>
+<text x="596" y="632" font-size="9.5" fill="#8A93A0">CDUs, heat rejection, weather</text>
+<text x="596" y="681" font-size="9.5" fill="#E4E7EB">ring, 8 switches (assumption)</text>
+<text x="596" y="669" font-size="9.5" fill="#E4E7EB">SL-T 2 | 43 assets</text>
+<rect class="zone" data-id="Z-OT-LIFE" x="788" y="586" width="180" height="104" rx="5" fill="#1C2128" stroke="#5A6270" stroke-width="1.6"/>
+<text x="798" y="604" font-size="12" font-weight="600" fill="#E4E7EB">Z-OT-LIFE</text>
+<text x="798" y="620" font-size="9.5" fill="#8A93A0">Life safety and physical</text>
+<text x="798" y="632" font-size="9.5" fill="#8A93A0">security (fire, VESDA, access);</text>
+<text x="798" y="644" font-size="9.5" fill="#8A93A0">read-only integration</text>
+<text x="798" y="681" font-size="9.5" fill="#E4E7EB">star, 4 switches (assumption)</text>
+<text x="798" y="669" font-size="9.5" fill="#E4E7EB">SL-T 2 | 7 assets</text>
+<rect class="zone" data-id="Z-IT-FE" x="1040" y="96" width="180" height="104" rx="5" fill="#171C22" stroke="#5A6270" stroke-width="1.6"/>
+<text x="1050" y="114" font-size="12" font-weight="600" fill="#E4E7EB">Z-IT-FE</text>
+<text x="1050" y="130" font-size="9.5" fill="#8A93A0">Front-end (in-band) network:</text>
+<text x="1050" y="142" font-size="9.5" fill="#8A93A0">storage, users, orchestration</text>
+<text x="1050" y="191" font-size="9.5" fill="#E4E7EB">leaf/spine: P1 34/17, P2 71/36</text>
+<text x="1050" y="179" font-size="9.5" fill="#E4E7EB">SL-T n/a (outside OT model) | 0 assets</text>
+<rect class="zone" data-id="Z-IT-COMPUTE" x="1040" y="586" width="180" height="104" rx="5" fill="#171C22" stroke="#E5484D" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1050" y="604" font-size="12" font-weight="600" fill="#E4E7EB">Z-IT-COMPUTE</text>
+<text x="1050" y="620" font-size="9.5" fill="#8A93A0">GPU scale-out fabric (isolated</text>
+<text x="1050" y="632" font-size="9.5" fill="#8A93A0">data plane)</text>
+<text x="1050" y="681" font-size="9.5" fill="#E4E7EB">leaf/spine: P1 67/34, P2 282/142</text>
+<text x="1050" y="669" font-size="9.5" fill="#E4E7EB">SL-T n/a (outside OT model) | 0 assets</text>
+<text x="1040" y="580" font-size="9.5" fill="#E5484D">isolated: no conduit allowed</text>
+<rect class="zone" data-id="Z-IT-MGMT" x="1040" y="246" width="180" height="104" rx="5" fill="#171C22" stroke="#5A6270" stroke-width="1.6"/>
+<text x="1050" y="264" font-size="12" font-weight="600" fill="#E4E7EB">Z-IT-MGMT</text>
+<text x="1050" y="280" font-size="9.5" fill="#8A93A0">Out-of-band management: BMCs,</text>
+<text x="1050" y="292" font-size="9.5" fill="#8A93A0">rack PDUs, power shelves</text>
+<text x="1050" y="341" font-size="9.5" fill="#E4E7EB">mgmt switches: P1 236, P2 500</text>
+<text x="1050" y="329" font-size="9.5" fill="#E4E7EB">SL-T n/a (outside OT model) | 50 assets</text>
+<text x="40" y="748" font-size="13" font-weight="600" fill="#E4E7EB">Conduits (arrow points the way data flows; up = toward the DMZ)</text>
+<text x="40" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Conduit</text>
+<text x="100" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Zone A</text>
+<text x="240" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Zone B</text>
+<text x="380" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Flow</text>
+<text x="440" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Protocols</text>
+<text x="580" y="768" font-size="10.5" font-weight="600" fill="#8A93A0">Note</text>
+<text x="40" y="787" font-size="10.5" fill="#E4E7EB">C-01</text>
+<text x="100" y="787" font-size="10.5" fill="#E4E7EB">Z-OT-ELEC-A</text>
+<text x="240" y="787" font-size="10.5" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="380" y="787" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="787" font-size="10.5" fill="#E4E7EB">modbus_tcp, bacnet_ip</text>
+<text x="580" y="787" font-size="10.5" fill="#E4E7EB"></text>
+<text x="40" y="806" font-size="10.5" fill="#E4E7EB">C-02</text>
+<text x="100" y="806" font-size="10.5" fill="#E4E7EB">Z-OT-ELEC-B</text>
+<text x="240" y="806" font-size="10.5" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="380" y="806" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="806" font-size="10.5" fill="#E4E7EB">modbus_tcp, bacnet_ip</text>
+<text x="580" y="806" font-size="10.5" fill="#E4E7EB"></text>
+<text x="40" y="825" font-size="10.5" fill="#E4E7EB">C-03</text>
+<text x="100" y="825" font-size="10.5" fill="#E4E7EB">Z-OT-MECH</text>
+<text x="240" y="825" font-size="10.5" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="380" y="825" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="825" font-size="10.5" fill="#E4E7EB">bacnet_ip, modbus_tcp</text>
+<text x="580" y="825" font-size="10.5" fill="#E4E7EB"></text>
+<text x="40" y="844" font-size="10.5" fill="#E4E7EB">C-04</text>
+<text x="100" y="844" font-size="10.5" fill="#E4E7EB">Z-OT-LIFE</text>
+<text x="240" y="844" font-size="10.5" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="380" y="844" font-size="10.5" fill="#E4E7EB">up</text>
+<text x="440" y="844" font-size="10.5" fill="#E4E7EB">bacnet_ip</text>
+<text x="580" y="844" font-size="10.5" fill="#E4E7EB"></text>
+<text x="40" y="863" font-size="10.5" fill="#E4E7EB">C-05</text>
+<text x="100" y="863" font-size="10.5" fill="#E4E7EB">Z-OT-SCADA</text>
+<text x="240" y="863" font-size="10.5" fill="#E4E7EB">Z-DMZ</text>
+<text x="380" y="863" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="863" font-size="10.5" fill="#E4E7EB">opc_ua, https</text>
+<text x="580" y="863" font-size="10.5" fill="#E4E7EB">DMZ to SCADA commands only through select-before-operate (Power Controls, BMS Connector), FACILITY_MANAGER session</text>
+<text x="40" y="882" font-size="10.5" fill="#E4E7EB">C-06</text>
+<text x="100" y="882" font-size="10.5" fill="#E4E7EB">Z-DMZ</text>
+<text x="240" y="882" font-size="10.5" fill="#E4E7EB">Z-ENT</text>
+<text x="380" y="882" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="882" font-size="10.5" fill="#E4E7EB">https</text>
+<text x="580" y="882" font-size="10.5" fill="#E4E7EB"></text>
+<text x="40" y="901" font-size="10.5" fill="#E4E7EB">C-07</text>
+<text x="100" y="901" font-size="10.5" fill="#E4E7EB">Z-IT-MGMT</text>
+<text x="240" y="901" font-size="10.5" fill="#E4E7EB">Z-DMZ</text>
+<text x="380" y="901" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="901" font-size="10.5" fill="#E4E7EB">redfish, snmp, ssh</text>
+<text x="580" y="901" font-size="10.5" fill="#E4E7EB">Rack power and thermal telemetry up; administrator access down through the DMZ jump host</text>
+<text x="40" y="920" font-size="10.5" fill="#E4E7EB">C-08</text>
+<text x="100" y="920" font-size="10.5" fill="#E4E7EB">Z-IT-FE</text>
+<text x="240" y="920" font-size="10.5" fill="#E4E7EB">Z-ENT</text>
+<text x="380" y="920" font-size="10.5" fill="#E4E7EB">both</text>
+<text x="440" y="920" font-size="10.5" fill="#E4E7EB">https, nfs, s3</text>
+<text x="580" y="920" font-size="10.5" fill="#E4E7EB"></text>
+<rect x="40" y="957" width="14" height="12" fill="none" stroke="#00B8D4" stroke-width="1.6"/><text x="60" y="967" font-size="11" fill="#E4E7EB">Electrical path A zone</text>
+<rect x="290" y="957" width="14" height="12" fill="none" stroke="#A78BFA" stroke-width="1.6"/><text x="310" y="967" font-size="11" fill="#E4E7EB">Electrical path B zone</text>
+<rect x="540" y="957" width="14" height="12" fill="none" stroke="#E5484D" stroke-width="1.6"/><text x="560" y="967" font-size="11" fill="#E4E7EB">Forbidden flow or isolated zone</text>
+<text x="40" y="991" font-size="11" fill="#8A93A0">Validator (backend/network_model.py): 11 of 12 checks pass, warnings: NW-SHARED-FEED. Kind rules (OT never to enterprise or IT without the DMZ) are checked but not drawn.</text>
+<text x="40" y="1011" font-size="11" fill="#8A93A0">Not modelled: traffic inspection, firewall rules, addressing, wireless, WAN carriers. Switch counts are computed from rack counts and assumed port figures.</text>
+</svg>
