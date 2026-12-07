@@ -42,7 +42,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -97,7 +97,7 @@ class OptimizerApproval:
     audit row."""
 
     proposal_id: str
-    decision: str                       # "approved" | "rejected"
+    decision: str  # "approved" | "rejected"
     operator_id: str
     actor_role: str
     decision_at: float
@@ -105,7 +105,7 @@ class OptimizerApproval:
     bms_write_success: bool | None = None
     bms_write_message: str | None = None
     bms_tag_id: str | None = None
-    approval_id: str = ""               # UUID for the approval row itself
+    approval_id: str = ""  # UUID for the approval row itself
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -130,7 +130,7 @@ class ApprovalLog:
     def record(self, approval: OptimizerApproval) -> None:
         self._items.append(approval)
         if len(self._items) > self._max:
-            self._items = self._items[-self._max:]
+            self._items = self._items[-self._max :]
 
     def get(self, proposal_id: str) -> OptimizerApproval | None:
         # Newest first — if the same proposal_id was re-decided (shouldn't
@@ -142,7 +142,7 @@ class ApprovalLog:
         return None
 
     def list(self, limit: int = 50) -> list[OptimizerApproval]:
-        return list(self._items[-max(0, int(limit)):])
+        return list(self._items[-max(0, int(limit)) :])
 
     def size(self) -> int:
         return len(self._items)
@@ -205,7 +205,7 @@ def _get_optimizer_service(request: Request) -> OptimizerService:
                 "to enable Epic 2 Batches 2.B/2.C."
             ),
         )
-    return svc
+    return cast("OptimizerService", svc)
 
 
 def _get_approval_log(request: Request) -> ApprovalLog:
@@ -215,7 +215,7 @@ def _get_approval_log(request: Request) -> ApprovalLog:
             status_code=503,
             detail="Optimizer approval log not initialised.",
         )
-    return log_
+    return cast("ApprovalLog", log_)
 
 
 def _get_bms_write_fn(request: Request) -> BmsWriteFn:
@@ -225,7 +225,7 @@ def _get_bms_write_fn(request: Request) -> BmsWriteFn:
             status_code=503,
             detail="BMS write seam not wired on app.state.",
         )
-    return fn
+    return cast("Callable[[str, Any, str], tuple[bool, str]]", fn)
 
 
 def _require_sme_l6(actor_role: str, action: str) -> None:
@@ -302,7 +302,8 @@ async def optimizer_config(request: Request) -> dict[str, Any]:
 
 @router.post("/preview/{proposal_id}")
 async def preview_proposal_impact(
-    proposal_id: str, request: Request,
+    proposal_id: str,
+    request: Request,
 ) -> dict[str, Any]:
     """Epic 5.E — What-If sandbox preview for a queued proposal.
 
@@ -327,10 +328,7 @@ async def preview_proposal_impact(
     if qp is None:
         raise HTTPException(
             status_code=404,
-            detail=(
-                f"Proposal {proposal_id!r} not in queue "
-                "(already decided or expired)."
-            ),
+            detail=(f"Proposal {proposal_id!r} not in queue " "(already decided or expired)."),
         )
     # Read the latest telemetry point if a provider is wired (the
     # service exposes it through the deterministic core); fall back to
@@ -340,7 +338,9 @@ async def preview_proposal_impact(
     # the projection MUST run against the same point the tick saw.
     point = await svc._read_telemetry()
     projection = simulate_setpoint_impact(
-        qp.proposal, point, pue_target=svc._pue_target,
+        qp.proposal,
+        point,
+        pue_target=svc._pue_target,
     )
     return projection.to_dict()
 
@@ -372,7 +372,7 @@ async def list_approvals(request: Request, limit: int = 50) -> dict[str, Any]:
 async def approve_proposal(
     proposal_id: str,
     body: OptimizerApproveBody = Body(...),
-    request: Request = None,  # type: ignore[assignment]
+    request: Request = None,
 ) -> dict[str, Any]:
     """Operator approves a queued proposal.
 
@@ -435,11 +435,14 @@ async def approve_proposal(
     import asyncio as _asyncio
 
     from backend.ledger import reset_proposal_context, set_proposal_context
+
     _ctx_token = set_proposal_context(proposal_id)
     try:
         success, message = await _asyncio.to_thread(
             bms_write_fn,
-            tag_id, qp.proposal.proposed_value, body.operator_id,
+            tag_id,
+            qp.proposal.proposed_value,
+            body.operator_id,
         )
     except Exception as e:
         log.error("[optimizer] BMS write seam raised: %s", e, exc_info=True)
@@ -462,8 +465,12 @@ async def approve_proposal(
     log_.record(approval)
     log.info(
         "[optimizer] %s by %s (role %s): %s → write success=%s tag=%s",
-        DECISION_APPROVED, body.operator_id, body.actor_role,
-        proposal_id, success, tag_id,
+        DECISION_APPROVED,
+        body.operator_id,
+        body.actor_role,
+        proposal_id,
+        success,
+        tag_id,
     )
     return approval.to_dict()
 
@@ -472,7 +479,7 @@ async def approve_proposal(
 async def reject_proposal(
     proposal_id: str,
     body: OptimizerRejectBody = Body(...),
-    request: Request = None,  # type: ignore[assignment]
+    request: Request = None,
 ) -> dict[str, Any]:
     """Operator rejects a queued proposal.
 
@@ -512,8 +519,11 @@ async def reject_proposal(
     log_.record(approval)
     log.info(
         "[optimizer] %s by %s (role %s): %s — reason: %s",
-        DECISION_REJECTED, body.operator_id, body.actor_role,
-        proposal_id, approval.reason,
+        DECISION_REJECTED,
+        body.operator_id,
+        body.actor_role,
+        proposal_id,
+        approval.reason,
     )
     return approval.to_dict()
 

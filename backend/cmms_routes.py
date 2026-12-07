@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 
@@ -64,7 +64,7 @@ def _get_repo(request: Request) -> PostgresCMMSRepository:
     repo = getattr(request.app.state, "cmms_repo", None)
     if repo is None:
         raise HTTPException(status_code=503, detail="CMMS repository not initialized")
-    return repo
+    return cast("PostgresCMMSRepository", repo)
 
 
 # WO-classification helpers (_wo_id / _compute_lor / _derive_priority /
@@ -150,7 +150,9 @@ async def get_asset(request: Request, asset_id: str) -> dict[str, Any]:
 
 @router.patch("/assets/{asset_id}")
 async def enrich_asset(
-    request: Request, asset_id: str, body: AssetEnrichRequest,
+    request: Request,
+    asset_id: str,
+    body: AssetEnrichRequest,
 ) -> dict[str, Any]:
     """Enrich an existing asset with nameplate-OCR'd fields.
 
@@ -166,6 +168,7 @@ async def enrich_asset(
     `metadata_json` to align with the matcher's lookup keys.
     """
     from backend.rbac import require_actor_role
+
     require_actor_role(body.actor_role, 5, "enriching an asset")
     repo = _get_repo(request)
     try:
@@ -207,8 +210,7 @@ async def enrich_asset(
     except CMMSRepositoryError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
-    log.info("Enriched %s with fields: %s",
-             asset_id, sorted(updates.keys()))
+    log.info("Enriched %s with fields: %s", asset_id, sorted(updates.keys()))
     return {
         "asset": enriched.model_dump(mode="json"),
         "fields_written": sorted(updates.keys()),
@@ -261,6 +263,7 @@ async def get_work_order(request: Request, wo_id: str) -> dict[str, Any]:
 async def create_work_order(request: Request, body: CreateWorkOrderRequest) -> dict[str, Any]:
     """Create a new WO. Always lands in pending_approval (ADR-006)."""
     from backend.rbac import require_actor_role
+
     require_actor_role(body.actor_role, 4, "creating a work order")
     repo = _get_repo(request)
 
@@ -315,14 +318,17 @@ async def create_work_order(request: Request, body: CreateWorkOrderRequest) -> d
         await repo.save_work_order_async(wo)
     except CMMSRepositoryError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
-    log.info("Created WO %s for %s (priority=%s, lor=%d)",
-             wo.work_order_id, body.asset_id, priority, lor)
+    log.info(
+        "Created WO %s for %s (priority=%s, lor=%d)", wo.work_order_id, body.asset_id, priority, lor
+    )
     return wo.model_dump(mode="json")
 
 
 @router.post("/work-orders/{wo_id}/approve")
 async def approve_wo(
-    request: Request, wo_id: str, body: ApproveRejectRequest,
+    request: Request,
+    wo_id: str,
+    body: ApproveRejectRequest,
 ) -> dict[str, Any]:
     # F3-1: RBAC gate -- only SENIOR_TECH_L5 / SME_L6 may approve a WO.
     # The role is a client-supplied claim (no auth layer yet -- audit F3);
@@ -338,13 +344,16 @@ async def approve_wo(
         raise HTTPException(status_code=404, detail=f"work_order '{wo_id}' not found") from None
     except WorkOrderStateConflictError as e:
         # ADR-006: refuse to overwrite an existing CET signature.
-        raise HTTPException(status_code=409, detail={
-            "error": "state_conflict",
-            "message": str(e),
-            "current_status": e.current_status,
-            "current_approved_by_cet": e.current_cet,
-            "attempted": e.attempted,
-        }) from e
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "state_conflict",
+                "message": str(e),
+                "current_status": e.current_status,
+                "current_approved_by_cet": e.current_cet,
+                "attempted": e.attempted,
+            },
+        ) from e
     except CMMSRepositoryError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
     return wo.model_dump(mode="json")
@@ -352,7 +361,9 @@ async def approve_wo(
 
 @router.post("/work-orders/{wo_id}/reject")
 async def reject_wo(
-    request: Request, wo_id: str, body: ApproveRejectRequest,
+    request: Request,
+    wo_id: str,
+    body: ApproveRejectRequest,
 ) -> dict[str, Any]:
     # F3-1: RBAC gate -- rejecting a WO is an approval-authority decision,
     # gated to SENIOR_TECH_L5 / SME_L6 like approve.
@@ -365,17 +376,23 @@ async def reject_wo(
     repo = _get_repo(request)
     try:
         wo = await repo.transition_status_async(
-            wo_id, "rejected", body.cet_id, rejection_reason=body.rejection_reason,
+            wo_id,
+            "rejected",
+            body.cet_id,
+            rejection_reason=body.rejection_reason,
         )
     except WorkOrderNotFoundError:
         raise HTTPException(status_code=404, detail=f"work_order '{wo_id}' not found") from None
     except WorkOrderStateConflictError as e:
-        raise HTTPException(status_code=409, detail={
-            "error": "state_conflict",
-            "message": str(e),
-            "current_status": e.current_status,
-            "attempted": e.attempted,
-        }) from e
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "state_conflict",
+                "message": str(e),
+                "current_status": e.current_status,
+                "attempted": e.attempted,
+            },
+        ) from e
     except CMMSRepositoryError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
     return wo.model_dump(mode="json")
@@ -383,7 +400,8 @@ async def reject_wo(
 
 @router.post("/trigger-maintenance")
 async def trigger_maintenance(
-    request: Request, body: CreateWorkOrderRequest,
+    request: Request,
+    body: CreateWorkOrderRequest,
 ) -> dict[str, Any]:
     """Convenience endpoint: same as POST /work-orders but defaults to
     work_class=CM if user did not specify and the asset shows degraded
@@ -397,7 +415,7 @@ async def trigger_maintenance(
     if body.work_class_hint == "PM" and asset.health_state == "degraded":
         body = body.model_copy(update={"work_class_hint": "CM"})
 
-    return await create_work_order(request, body)
+    return cast("dict[str, Any]", await create_work_order(request, body))
 
 
 # ═══════════════════════════════════════════════════════════════════════

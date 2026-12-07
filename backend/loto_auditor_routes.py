@@ -30,7 +30,7 @@ Per ADR-006 Deterministic Sandbox:
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
@@ -114,6 +114,7 @@ async def post_audit(
 ) -> LotoAuditReport:
     """Run audit + persist report."""
     from backend.rbac import require_actor_role
+
     require_actor_role(body.actor_role, 4, "running a LOTO audit")
     log.info(
         "POST /api/loto/audit procedure=%s target=%s cet=%s",
@@ -232,7 +233,7 @@ async def get_audit_markdown(
             detail=f"Repository unavailable: {e}",
         ) from e
 
-    return render_audit_report_markdown(report)
+    return cast("str", render_audit_report_markdown(report))
 
 
 # =============================================================================
@@ -262,7 +263,7 @@ async def list_recent_audits(
         )
 
     try:
-        return await repo.list_recent_async(limit)
+        return cast("list[Any]", await repo.list_recent_async(limit))
     except RepositoryError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

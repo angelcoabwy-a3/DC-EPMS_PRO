@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import (
     APIRouter,
@@ -57,14 +57,14 @@ def _get_agent(request: Request) -> TroubleshootAgent:
     agent = getattr(request.app.state, "tech_assist_agent", None)
     if agent is None:
         raise HTTPException(status_code=503, detail="Tech Assist agent not initialized")
-    return agent
+    return cast("TroubleshootAgent", agent)
 
 
 def _get_ingester(request: Request) -> DocumentIngester:
     ing = getattr(request.app.state, "tech_assist_ingester", None)
     if ing is None:
         raise HTTPException(status_code=503, detail="Document ingester not initialized")
-    return ing
+    return cast("DocumentIngester", ing)
 
 
 @router.get("/health")
@@ -73,12 +73,12 @@ async def tech_assist_health(request: Request) -> dict[str, Any]:
     ing = getattr(request.app.state, "tech_assist_ingester", None)
     return {
         "status": "up" if agent is not None else "uninitialized",
-        "rag_available":   agent.rag_service is not None if agent else False,
-        "cmms_available":  agent.cmms_repo    is not None if agent else False,
-        "lm_studio_url":   agent.lm_studio_url if agent else None,
+        "rag_available": agent.rag_service is not None if agent else False,
+        "cmms_available": agent.cmms_repo is not None if agent else False,
+        "lm_studio_url": agent.lm_studio_url if agent else None,
         "lm_studio_model": agent.lm_studio_model if agent else None,
         "ingest_available": ing is not None,
-        "upload_dir":      str(ing.upload_dir) if ing and ing.upload_dir else None,
+        "upload_dir": str(ing.upload_dir) if ing and ing.upload_dir else None,
     }
 
 
@@ -124,6 +124,7 @@ async def ingest_pdf(
       4 = a3semi-specific MOP/EOP (default)
     """
     from backend.rbac import require_actor_role
+
     require_actor_role(actor_role, 4, "ingesting a PDF")
     ing = _get_ingester(request)
     if not file.filename:
@@ -190,17 +191,22 @@ async def list_documents(request: Request) -> dict[str, Any]:
     return {
         "count": len(docs),
         "documents": sorted(
-            docs.values(), key=lambda d: d.get("uploaded_at") or "", reverse=True,
+            docs.values(),
+            key=lambda d: d.get("uploaded_at") or "",
+            reverse=True,
         ),
     }
 
 
 @router.delete("/documents/{document_id}")
 async def delete_document(
-    request: Request, document_id: str, actor_role: str | None = None,
+    request: Request,
+    document_id: str,
+    actor_role: str | None = None,
 ) -> dict[str, Any]:
     """Remove all chunks for a document_id from the corpus."""
     from backend.rbac import require_actor_role
+
     require_actor_role(actor_role, 5, "deleting a document")
     ing = _get_ingester(request)
     deleted = ing.remove_document(document_id)
@@ -210,12 +216,14 @@ async def delete_document(
 # ─── Sprint 7.1c: Voice / dictation closure ───────────────────────────
 class DictateClosureRequest(BaseModel):
     """Body for POST /closure/{wo_id}/dictate (text-mode MVP)."""
+
     model_config = ConfigDict(extra="forbid")
     actor_role: str | None = None  # RBAC F3-4 claim; None -> gate not enforced
     cet_id: str = Field(..., min_length=1, max_length=120)
     notes_text: str = Field(..., min_length=10, max_length=8000)
-    complete_wo: bool = Field(default=False,
-                              description="If true, transition WO status to 'completed'.")
+    complete_wo: bool = Field(
+        default=False, description="If true, transition WO status to 'completed'."
+    )
     auto_create_follow_ups: bool = Field(
         default=True,
         description="If false, follow-up suggestions are returned but no WOs created.",
@@ -226,7 +234,7 @@ def _get_closure_processor(request: Request) -> ClosureProcessor:
     cp = getattr(request.app.state, "tech_assist_closure_processor", None)
     if cp is None:
         raise HTTPException(status_code=503, detail="Closure processor not initialized")
-    return cp
+    return cast("ClosureProcessor", cp)
 
 
 @router.post("/closure/{work_order_id}/dictate")
@@ -245,6 +253,7 @@ async def dictate_closure(
     Sprint 7.1c-vox when faster-whisper is installed.
     """
     from backend.rbac import require_actor_role
+
     require_actor_role(body.actor_role, 5, "dictating a WO closure")
     cp = _get_closure_processor(request)
     try:
@@ -258,8 +267,9 @@ async def dictate_closure(
         )
         return result
     except WorkOrderNotFoundError:
-        raise HTTPException(status_code=404,
-                            detail=f"work_order '{work_order_id}' not found") from None
+        raise HTTPException(
+            status_code=404, detail=f"work_order '{work_order_id}' not found"
+        ) from None
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except NotImplementedError as e:
@@ -272,21 +282,28 @@ async def dictate_closure(
 # ─── Sprint 7.1d: Nameplate OCR ───────────────────────────────────────
 class NameplateExtractRequest(BaseModel):
     """Body for POST /nameplate/extract (text-mode MVP)."""
+
     model_config = ConfigDict(extra="forbid")
-    ocr_text: str = Field(..., min_length=5, max_length=4000,
-                          description="Raw OCR text from a nameplate photo. "
-                                      "Browser-side OCR or pre-OCR'd manually.")
-    asset_type_hint: str | None = Field(default=None,
-                                        description="Optional asset_type filter "
-                                                    "(ups/chiller/cdu/...) to "
-                                                    "narrow candidate pool.")
+    ocr_text: str = Field(
+        ...,
+        min_length=5,
+        max_length=4000,
+        description="Raw OCR text from a nameplate photo. "
+        "Browser-side OCR or pre-OCR'd manually.",
+    )
+    asset_type_hint: str | None = Field(
+        default=None,
+        description="Optional asset_type filter "
+        "(ups/chiller/cdu/...) to "
+        "narrow candidate pool.",
+    )
 
 
 def _get_nameplate_processor(request: Request) -> NameplateProcessor:
     np = getattr(request.app.state, "tech_assist_nameplate_processor", None)
     if np is None:
         raise HTTPException(status_code=503, detail="Nameplate processor not initialized")
-    return np
+    return cast("NameplateProcessor", np)
 
 
 @router.post("/nameplate/extract")

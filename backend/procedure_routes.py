@@ -37,6 +37,7 @@ store yet). /activate is therefore stateless -- the client round-trips
 the DRAFT dict it received from /generate, and the {id} path segment is
 cross-checked against it. A DB-backed draft store is future work.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +46,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -86,7 +87,8 @@ class ActivateRequest(BaseModel):
 
     actor_role: str = Field(..., min_length=1)
     procedure: dict[str, Any] = Field(
-        ..., description="The generated DRAFT procedure dict to promote.",
+        ...,
+        description="The generated DRAFT procedure dict to promote.",
     )
 
 
@@ -106,8 +108,7 @@ def generate_procedure(req: GenerateRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    log.info("[procedure_routes] generated %s for %s",
-             req.procedure_class, req.asset_id)
+    log.info("[procedure_routes] generated %s for %s", req.procedure_class, req.asset_id)
     return proc
 
 
@@ -130,8 +131,7 @@ def activate_procedure(procedure_id: str, req: ActivateRequest) -> dict[str, Any
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except InvalidTransitionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    log.info("[procedure_routes] %s promoted to ACTIVE by %s",
-             procedure_id, req.actor_role)
+    log.info("[procedure_routes] %s promoted to ACTIVE by %s", procedure_id, req.actor_role)
     return promoted
 
 
@@ -148,6 +148,7 @@ def activate_procedure(procedure_id: str, req: ActivateRequest) -> dict[str, Any
 # compiles asset-graph-derived skeletons (no LLM), the other
 # narrates per-template documents (LLM-driven). Operators choose
 # which they need.
+
 
 class ArchitectGenerateRequest(BaseModel):
     """Body for POST /api/procedures/architect/generate (Epic 6)."""
@@ -251,11 +252,12 @@ def _resolve_signer_identity(
         return body_operator_id, (body_actor_role or "operator"), False
     if not authorization.startswith("Bearer "):
         raise HTTPException(401, "Authorization must use Bearer scheme")
-    token = authorization[len("Bearer "):].strip()
+    token = authorization[len("Bearer ") :].strip()
     if not token:
         raise HTTPException(401, "empty bearer token")
     from backend.auth.jwt_handler import TokenError, verify_token
     from backend.auth.models import Role, role_at_least
+
     try:
         claims = verify_token(token)
     except TokenError as exc:
@@ -282,11 +284,12 @@ def _resolve_author_identity(
         return (body_actor_role or "operator"), False
     if not authorization.startswith("Bearer "):
         raise HTTPException(401, "Authorization must use Bearer scheme")
-    token = authorization[len("Bearer "):].strip()
+    token = authorization[len("Bearer ") :].strip()
     if not token:
         raise HTTPException(401, "empty bearer token")
     from backend.auth.jwt_handler import TokenError, verify_token
     from backend.auth.models import Role, role_at_least
+
     try:
         claims = verify_token(token)
     except TokenError as exc:
@@ -294,8 +297,7 @@ def _resolve_author_identity(
     if not role_at_least(claims.role, Role.L2_TECHNICIAN):
         raise HTTPException(
             403,
-            f"role {claims.role.value} cannot author drafts "
-            f"(L2_TECHNICIAN or higher required)",
+            f"role {claims.role.value} cannot author drafts " f"(L2_TECHNICIAN or higher required)",
         )
     return claims.role.value, True
 
@@ -310,7 +312,8 @@ def _get_architect_agent(request: Request) -> ProcedureArchitectAgent:
         llm_client = getattr(request.app.state, "llm_client", None)
         model_router = getattr(request.app.state, "model_router", None)
         agent = ProcedureArchitectAgent(
-            llm_client=llm_client, model_router=model_router,
+            llm_client=llm_client,
+            model_router=model_router,
         )
         request.app.state.procedure_architect_agent = agent
     return agent
@@ -318,7 +321,8 @@ def _get_architect_agent(request: Request) -> ProcedureArchitectAgent:
 
 @router.post("/architect/generate")
 async def architect_generate(
-    req: ArchitectGenerateRequest, request: Request,
+    req: ArchitectGenerateRequest,
+    request: Request,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Epic 6 — Procedure Architect generation + Safety Officer audit.
@@ -363,8 +367,12 @@ async def architect_generate(
     log.info(
         "[procedure_routes] architect generated %s (draft=%s, "
         "audit=%s, llm=%s, jwt_auth=%s, role=%s)",
-        draft.doc_type, draft.draft_id, audit.verdict, draft.llm_present,
-        _jwt_auth, _resolved_role,
+        draft.doc_type,
+        draft.draft_id,
+        audit.verdict,
+        draft.llm_present,
+        _jwt_auth,
+        _resolved_role,
     )
     return {
         "draft": draft.to_dict(),
@@ -374,7 +382,8 @@ async def architect_generate(
 
 @router.post("/architect/sign")
 async def architect_sign(
-    req: ArchitectSignRequest, request: Request,
+    req: ArchitectSignRequest,
+    request: Request,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Epic 6 + Epic 10 -- operator signs an approved draft into the
@@ -414,10 +423,12 @@ async def architect_sign(
     if jwt_auth and resolved_operator_id != req.operator_id:
         # JWT override: replace body identity so the Maker-Checker
         # path uses the authoritative claim sub.
-        req = req.model_copy(update={
-            "operator_id": resolved_operator_id,
-            "actor_role": resolved_role,
-        })
+        req = req.model_copy(
+            update={
+                "operator_id": resolved_operator_id,
+                "actor_role": resolved_role,
+            }
+        )
     elif jwt_auth:
         # JWT confirmed body identity (sub == operator_id) -- still
         # propagate the role from the claim.
@@ -462,7 +473,10 @@ async def architect_sign(
     # is a single auditable row, not two.
     if req.doc_type == DOC_TYPE_MOP:
         return await _process_mop_signature(
-            req, content_sha, audit, ledger,
+            req,
+            content_sha,
+            audit,
+            ledger,
             jwt_authenticated=jwt_auth,
         )
 
@@ -483,9 +497,11 @@ async def architect_sign(
         },
     )
     log.info(
-        "[procedure_routes] architect draft %s signed by %s "
-        "(ledger entry %s, seq=%s)",
-        req.draft_id, req.operator_id, entry.entry_id, entry.sequence_no,
+        "[procedure_routes] architect draft %s signed by %s " "(ledger entry %s, seq=%s)",
+        req.draft_id,
+        req.operator_id,
+        entry.entry_id,
+        entry.sequence_no,
     )
     # Silence ruff for the unused-import noise during static analysis —
     # the doc-type constants are exported here for downstream callers.
@@ -539,8 +555,7 @@ def _seed_architect_library_from_catalog(
     surface; the tag is also useful for the GraphRAG cross-reference.
     """
     catalog_dir = catalog_dir or (
-        Path(__file__).resolve().parent.parent
-        / "docs" / "operaciones" / "mops"
+        Path(__file__).resolve().parent.parent / "docs" / "operaciones" / "mops"
     )
     if not catalog_dir.is_dir():
         log.warning(
@@ -556,7 +571,8 @@ def _seed_architect_library_from_catalog(
         except OSError as e:
             log.warning(
                 "[procedure_routes] could not read catalog seed %s: %s",
-                mop_file.name, e,
+                mop_file.name,
+                e,
             )
             continue
 
@@ -572,9 +588,9 @@ def _seed_architect_library_from_catalog(
         audit = audit_procedure_safety(draft)
         if audit.is_blocking:
             log.warning(
-                "[procedure_routes] catalog seed %s failed audit "
-                "(skipped): %s",
-                mop_file.name, audit.findings[:2],
+                "[procedure_routes] catalog seed %s failed audit " "(skipped): %s",
+                mop_file.name,
+                audit.findings[:2],
             )
             continue
 
@@ -586,11 +602,7 @@ def _seed_architect_library_from_catalog(
         category = stem_parts[2] if len(stem_parts) >= 3 else "unknown"
 
         first_h1 = next(
-            (
-                line.strip()[2:].strip()
-                for line in content.splitlines()
-                if line.startswith("# ")
-            ),
+            (line.strip()[2:].strip() for line in content.splitlines() if line.startswith("# ")),
             mop_file.stem,
         )
 
@@ -615,9 +627,10 @@ def _seed_architect_library_from_catalog(
         _architect_library.append(entry)
         count += 1
         log.info(
-            "[procedure_routes] catalog seed -> library: %s "
-            "(category=%s, audit=%s)",
-            mop_file.name, category, audit.verdict,
+            "[procedure_routes] catalog seed -> library: %s " "(category=%s, audit=%s)",
+            mop_file.name,
+            category,
+            audit.verdict,
         )
 
     log.info(
@@ -643,15 +656,16 @@ class ArchitectSaveToLibraryRequest(BaseModel):
     operator_id: str = Field(..., min_length=1, max_length=128)
     actor_role: str | None = Field(default=None, max_length=64)
     ledger_entry_id: str | None = Field(
-        default=None, max_length=128,
-        description="The /sign response's entry_id -- ties library "
-                    "row to ledger row.",
+        default=None,
+        max_length=128,
+        description="The /sign response's entry_id -- ties library " "row to ledger row.",
     )
     title: str | None = Field(
-        default=None, max_length=256,
+        default=None,
+        max_length=256,
         description="Operator-supplied display title for the library "
-                    "card. Defaults to a doc_type + asset_id derived "
-                    "string when absent.",
+        "card. Defaults to a doc_type + asset_id derived "
+        "string when absent.",
     )
 
 
@@ -681,8 +695,7 @@ async def architect_save_to_library(
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Cannot save hard_stop content to the library: "
-                f"{'; '.join(audit.findings)}"
+                f"Cannot save hard_stop content to the library: " f"{'; '.join(audit.findings)}"
             ),
         )
 
@@ -710,8 +723,10 @@ async def architect_save_to_library(
     log.info(
         "[procedure_routes] architect draft %s saved to library by %s "
         "(library_id=%s, ledger_entry=%s)",
-        req.draft_id, req.operator_id,
-        entry["library_id"], req.ledger_entry_id,
+        req.draft_id,
+        req.operator_id,
+        entry["library_id"],
+        req.ledger_entry_id,
     )
     return {
         "saved": True,
@@ -806,28 +821,31 @@ async def _process_mop_signature(
             "jwt_authenticated": jwt_authenticated,
         }
         log.info(
-            "[procedure_routes] MOP draft %s first sign by %s -- "
-            "awaiting second signature",
-            req.draft_id, req.operator_id,
+            "[procedure_routes] MOP draft %s first sign by %s -- " "awaiting second signature",
+            req.draft_id,
+            req.operator_id,
         )
-        return JSONResponse(
-            status_code=202,
-            content={
-                "signed": False,
-                "draft_id": req.draft_id,
-                "status": "awaiting_second_signature",
-                "first_signer": req.operator_id,
-                "first_signer_role": req.actor_role or "operator",
-                "content_sha256": content_sha,
-                "doc_type": "MOP",
-                "witness_required": True,
-                "message": (
-                    "Maker-Checker gate: a MOP cannot ship on a single "
-                    "signature. A second operator (different from the "
-                    "first signer) must sign the same content to seal "
-                    "the ledger entry."
-                ),
-            },
+        return cast(
+            "dict[str, Any]",
+            JSONResponse(
+                status_code=202,
+                content={
+                    "signed": False,
+                    "draft_id": req.draft_id,
+                    "status": "awaiting_second_signature",
+                    "first_signer": req.operator_id,
+                    "first_signer_role": req.actor_role or "operator",
+                    "content_sha256": content_sha,
+                    "doc_type": "MOP",
+                    "witness_required": True,
+                    "message": (
+                        "Maker-Checker gate: a MOP cannot ship on a single "
+                        "signature. A second operator (different from the "
+                        "first signer) must sign the same content to seal "
+                        "the ledger entry."
+                    ),
+                },
+            ),
         )
 
     # Second signature path -- validate the witness contract.
@@ -856,7 +874,7 @@ async def _process_mop_signature(
 
     # Both signatures valid -- land the entry + clear pending.
     entry = await ledger.append(
-        actor=req.operator_id,   # the checker is the actor of record
+        actor=req.operator_id,  # the checker is the actor of record
         action="PROCEDURE_SIGNED",
         payload={
             "draft_id": req.draft_id,
@@ -871,16 +889,17 @@ async def _process_mop_signature(
             "first_signer_ts": pending["ts"],
             "second_signer": req.operator_id,
             "second_signer_role": req.actor_role or "operator",
-            "jwt_authenticated": jwt_authenticated
-                and pending.get("jwt_authenticated", False),
+            "jwt_authenticated": jwt_authenticated and pending.get("jwt_authenticated", False),
         },
     )
     _pending_mop_signatures.pop(req.draft_id, None)
     log.info(
-        "[procedure_routes] MOP draft %s SEALED (maker=%s, checker=%s, "
-        "ledger entry %s, seq=%s)",
-        req.draft_id, pending["first_signer"], req.operator_id,
-        entry.entry_id, entry.sequence_no,
+        "[procedure_routes] MOP draft %s SEALED (maker=%s, checker=%s, " "ledger entry %s, seq=%s)",
+        req.draft_id,
+        pending["first_signer"],
+        req.operator_id,
+        entry.entry_id,
+        entry.sequence_no,
     )
     return {
         "signed": True,

@@ -27,9 +27,9 @@ from fastapi import HTTPException
 from backend.cmms_models import UserRole, role_rank
 
 # Convenience rank constants for call sites.
-RANK_TECH_L4 = role_rank(UserRole.TECH_L4)            # 4
-RANK_SENIOR_L5 = role_rank(UserRole.SENIOR_TECH_L5)   # 5
-RANK_SME_L6 = role_rank(UserRole.SME_L6)              # 6
+RANK_TECH_L4 = role_rank(UserRole.TECH_L4)  # 4
+RANK_SENIOR_L5 = role_rank(UserRole.SENIOR_TECH_L5)  # 5
+RANK_SME_L6 = role_rank(UserRole.SME_L6)  # 6
 
 
 def require_actor_role(
@@ -48,7 +48,7 @@ def require_actor_role(
         action:     human-readable action name for the 403 detail.
     """
     if not actor_role:
-        return                              # no claim -> enforce-when-present skips
+        return  # no claim -> enforce-when-present skips
     if role_rank(actor_role) < min_rank:
         raise HTTPException(
             status_code=403,

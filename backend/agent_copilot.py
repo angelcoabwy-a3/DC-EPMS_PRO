@@ -57,7 +57,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -287,7 +287,7 @@ async def tool_query_unified_graph(args: dict) -> dict:
     # Build the topology snapshot using the same code path the dashboard uses.
     # We import lazily to avoid circular imports during module load.
     try:
-        from main import get_topology_state  # type: ignore
+        from main import get_topology_state
     except ImportError:
         return {"error": "topology service not available"}
 
@@ -300,7 +300,7 @@ async def tool_query_unified_graph(args: dict) -> dict:
     members: list[str] = []
     if device_id not in nodes:
         try:
-            import main as _main_mod  # type: ignore
+            import main as _main_mod
             from site_model import get_site_model as _gsm
             from site_roles import hld_key as _hld_key, hld_members as _hld_members
 
@@ -444,8 +444,8 @@ async def tool_draft_precooling_plan(args: dict) -> dict:
     operator writes.
     """
     try:
-        target_kw = float(args.get("target_kw"))
-        duration_s = int(args.get("duration_s"))
+        target_kw = float(cast(Any, args.get("target_kw")))
+        duration_s = int(cast(Any, args.get("duration_s")))
     except (TypeError, ValueError):
         return {"error": "target_kw (number) and duration_s (int) required"}
 
@@ -653,7 +653,7 @@ class _DraftStoreImpl:
         whether the proposal is even allowed to enter the queue.
         """
         intercept_commands(
-            commands,
+            cast("list[str | dict[Any, Any]]", commands),
             human_approved=human_approved,
             approver=approver,
             context=f"DraftStore.create(kind={kind!r})",
@@ -773,10 +773,10 @@ class FacilityCoPilot:
         for m in models:
             if "gemma" in m.get("id", "").lower():
                 self._model_id = m["id"]
-                return self._model_id
+                return str(self._model_id)
         if models:
             self._model_id = models[0]["id"]
-            return self._model_id
+            return str(self._model_id)
         raise RuntimeError("No model loaded in LM Studio")
 
     async def chat(
@@ -818,9 +818,7 @@ class FacilityCoPilot:
         messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
         if history:
             messages.extend(sanitize_history(history))
-        messages.append(
-            {"role": "user", "content": strip_envelope_markers(operator_message)}
-        )
+        messages.append({"role": "user", "content": strip_envelope_markers(operator_message)})
 
         invocations: list[dict] = []
         emitted_drafts: list[str] = []
@@ -1073,6 +1071,7 @@ async def approve_draft(draft_id: str, req: DraftActionRequest) -> dict:
     alarm preconditions) that operator-originated writes pass through.
     """
     from backend.rbac import require_actor_role
+
     require_actor_role(req.actor_role, 5, "approving a copilot draft")
     draft = DraftStore.approve(draft_id, req.operator)
     if draft is None:
@@ -1084,7 +1083,7 @@ async def approve_draft(draft_id: str, req: DraftActionRequest) -> dict:
     # Dispatch commands. If any fail, we mark the draft partially-executed.
     execution_log: list[dict] = []
     try:
-        from main import _execute_drafted_command  # type: ignore
+        from main import _execute_drafted_command
 
         for cmd in draft.commands:
             outcome = await _execute_drafted_command(
@@ -1118,6 +1117,7 @@ async def reject_draft(draft_id: str, req: DraftActionRequest) -> dict:
     """Operator rejects the draft with a reason. The reason is recorded
     so future v6 retraining cycles can use it as a hard-negative signal."""
     from backend.rbac import require_actor_role
+
     require_actor_role(req.actor_role, 5, "rejecting a copilot draft")
     if not req.reason:
         raise HTTPException(status_code=400, detail="reason required for reject")
