@@ -184,7 +184,10 @@ def render_svg(p: dict[str, Any], forbidden: list[dict[str, Any]]) -> str:
     out.append(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
         f'height="{height}" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" '
-        'aria-label="A3-Alpha network zones and conduits, design concept">'
+        'aria-label="A3-Alpha network zones and conduits, design concept" '
+        # Height of the map without the conduit table and legend: the app
+        # view (views/network.js) crops to it and shows its own tables.
+        f'data-diagram-height="{int(diagram_bottom + 24)}">'
     )
     out.append(
         "<defs>"

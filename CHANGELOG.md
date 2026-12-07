@@ -13,6 +13,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P5-B (2026-12-07): Network & Zones view (D12, ADR-027 addendum)
+
+Base `5e1cb71`. Operator decision D12: the view is called "Network &
+Zones" and sits in OT & Integration, between OT Security and BMS
+Connector (route `#network`).
+
+- **`frontend/assets/js/views/network.js`**: reads
+  `GET /api/design/network` and the generated `network_zones.svg`. The map
+  is that SVG inlined (parsed as image/svg+xml, scripts, handlers and
+  external links stripped), cropped to the map with the new
+  `data-diagram-height` attribute, with its zones turned into keyboard
+  buttons. No layout code in the view, so the map cannot disagree with the
+  model or `NETWORK_DESIGN.md`.
+- Content: the 12 NW-* checks (PASS grey, WARN amber, FAIL red, always
+  with text), the zone detail (SL-T, OT network, conduits with the flow
+  seen from that zone, filterable asset table with writable points
+  marked), the conduit detail, the conduit table, the computed fabric
+  cards and the model notes. DESIGN, MODEL and ASSUMPTION tags on the
+  figures. A map click scrolls the detail into view.
+- Read-only (ADR-006): the view only issues GET requests and loads once
+  per session (the design model is static, no polling).
+- **OT Security**: OT-NET-02 and OT-NET-03 link to the view as evidence.
+- `scripts/render_network_diagram.py`: the SVG root carries
+  `data-diagram-height`; diagram regenerated (drift check passes).
+- Tests: `tests/frontend/network.test.js` (26), `tests/test_network_view.py`
+  (4), nav route list updated.
+- Found while testing: a fifth pytest that imported `backend.main` and
+  fetched the SVG through a TestClient made
+  `test_telemetry_perf.py::test_anomaly_log_trim_is_constant_time` (a
+  50 ms wall-clock bound) fail in 2 of 3 full-suite runs in the sandbox;
+  without it, 2 of 2 clean, and the base commit 2 of 2 clean. The test
+  was dropped (the static mount already serves `site_plan.svg` from the
+  same folder; the SVG URL was checked against a running server). The
+  root cause of the interaction was not identified:
+  **DC-EPMS-091 (LOW, open)**, wall-clock perf test sensitive to suite
+  order and load.
+- Found while building: the first layout put the map beside the detail
+  panel; at 1536 px with the right rail the map was 570 px wide and the IT
+  column was cut off. Moved to a full-width map with the detail below.
+
 ### Polish P5-A2 (2026-12-07): network zones diagram and design note (ADR-027 addendum)
 
 Base `fe340d8`.

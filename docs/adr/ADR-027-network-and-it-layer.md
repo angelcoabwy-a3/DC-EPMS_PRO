@@ -47,6 +47,11 @@ profile (networking, OT, cybersecurity).
    generated markers. Its `--check` mode is a drift check run by the
    apply scripts, so the diagram and the note cannot disagree with the
    model.
+5. Addendum, polish P5-B (decision D12): the Network & Zones view
+   (OT & Integration, `frontend/assets/js/views/network.js`) inlines that
+   same SVG, cropped to the map, and wires its zone and conduit elements;
+   it lays nothing out itself. Read-only. OT Security links OT-NET-02 and
+   OT-NET-03 to it as evidence.
 
 ## D10: GPU scale-out fabric technology
 

@@ -24,6 +24,8 @@ const ROUTE_ID = 'ot-security';
 const ENDPOINT = '/api/ot-security/posture';
 const POLL_MS = 15000;
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+// P5-B: checks whose evidence is the network model (ADR-027).
+const NETWORK_EVIDENCE = ['OT-NET-02', 'OT-NET-03'];
 
 let _routeRegistered = false;
 let _timer = null;
@@ -101,6 +103,9 @@ function renderCheck(check) {
             </div>
             <div class="ots-check-detail">${escapeHTML(check.detail || '')}</div>
             ${remediation}
+            ${NETWORK_EVIDENCE.includes(check.id)
+                ? '<a class="ots-check-link" href="#network" data-ots-network-link>Evidence: open Network &amp; Zones</a>'
+                : ''}
             <div class="ots-check-ref">${escapeHTML(check.reference || '')}</div>
         </li>`;
 }

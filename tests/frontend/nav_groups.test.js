@@ -15,7 +15,7 @@ const nav = html.slice(html.indexOf('<nav class="panel-nav"'), html.indexOf('</n
 
 const ROUTES = ['overview', 'scenarios', 'power', 'device-control', 'cooling', 'incidents', 'mops',
     'mop-verify', 'topology', 'bms', 'copilot', 'optimizer', 'procedures-architect', 'quantum',
-    'ot-security', 'gemini', 'usd-export', 'site_topology', 'loto', 'maintenance', 'tech-assist',
+    'ot-security', 'network', 'gemini', 'usd-export', 'site_topology', 'loto', 'maintenance', 'tech-assist',
     'multi-agent', 'rack-heatmap', 'hall-3d'];
 // P3-B: 'mission-control' left the nav (merged into the home); the
 // router keeps it as an alias of 'overview' (tests/frontend/home_p3b.test.js).

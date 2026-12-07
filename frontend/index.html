@@ -193,6 +193,7 @@
             <div class="nav-section nav-group" data-nav-group="ot" role="group" aria-labelledby="nav-group-ot">
                 <div class="nav-group-title" id="nav-group-ot">OT &amp; Integration</div>
                 <div class="nav-item" data-route="ot-security"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="shield-check"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>OT Security</div>
+                <div class="nav-item" data-route="network"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="network"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg></span>Network &amp; Zones</div>
                 <div class="nav-item" data-route="bms"><span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-lucide="plug"><path d="M12 22v-5"/><path d="M9 7V2"/><path d="M15 7V2"/><path d="M6 13V8h12v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4Z"/></svg></span>BMS Connector</div>
             </div>
             <details class="nav-section nav-group nav-group-labs" data-nav-group="labs">
@@ -1833,6 +1834,11 @@
                  frontend/assets/js/views/ot_security.js. No traffic
                  inspection -- the view states that permanently. -->
             <div class="view" id="view-ot-security" hidden></div>
+
+            <!-- Polish P5-B (D12): Network & Zones. Zones, conduits and IT
+                 fabrics from GET /api/design/network plus the generated
+                 diagram (ADR-027). frontend/assets/js/views/network.js -->
+            <div class="view" id="view-network" hidden></div>
 
             <!-- ══════════ View: USD Export (release R2-C) ═══════════════
                  Replaces the Omniverse 3D stub. Static, schematic
