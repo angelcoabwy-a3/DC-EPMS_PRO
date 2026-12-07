@@ -3660,6 +3660,20 @@ except Exception as e:
     log.error("[BOOT] Campus site plan mount failed: %s", e, exc_info=True)
 
 # ==============================================================
+#  ADR-027 -- Network and IT layer design (read-only, polish P5-A1)
+# ==============================================================
+# IEC 62443 style zones and conduits for every site-model component and
+# BMS tag, physical 2N for the OT networks, IT fabric sizing from the
+# rack counts. OT Security reads the same model (OT-NET-02, OT-NET-03).
+try:
+    from backend.network_model import register_network_routes
+
+    register_network_routes(app)
+    log.info("[BOOT] Network design mounted (GET /api/design/network)")
+except Exception as e:
+    log.error("[BOOT] Network design mount failed: %s", e, exc_info=True)
+
+# ==============================================================
 #  Release R3-A / R3-B -- Power plant supervisory control (UPS
 #  blocks, MV transfer controllers, generators, MV bay switching)
 #  and the executable scenario library

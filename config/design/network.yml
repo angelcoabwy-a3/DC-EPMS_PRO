@@ -1,0 +1,153 @@
+# config/design/network.yml
+# A3-Alpha Toronto Area: network and IT layer design (polish P5-A1, ADR-027).
+#
+# Status: DESIGN CONCEPT for a simulated facility. Nothing here is a
+# deployed network, a vendor bill of materials or a formal IEC 62443-3-2
+# risk assessment. Values tagged "assumption" are design choices to
+# confirm; values tagged "source" name where they were read.
+#
+# Operator decisions (2026-12-07):
+#   D10  GPU scale-out fabric: open multi-vendor Ethernet, RoCEv2 today,
+#        switch silicon ready for Ultra Ethernet (UEC 1.0). The GB300 NVL72
+#        NICs are NVIDIA ConnectX-8 (integrated); NVIDIA documents them at
+#        800 Gb/s XDR InfiniBand or 2 x 400 GbE. No UEC transport claimed.
+#   D11  Target security levels (SL-T): SL-2 for the OT electrical and
+#        mechanical zones, SL-3 for the DMZ. Design assumption, not the
+#        result of a risk assessment.
+#
+# Counts are NOT typed here when another file owns them: rack counts come
+# from config/pue_targets.yml (Phase 1) and config/design/building_d.yml
+# (Phase 2); switch counts are computed by backend/network_model.py.
+version: 1
+site: "A3-Alpha Toronto Area"
+status: "DESIGN CONCEPT (simulated facility); assumptions marked"
+
+decisions:
+  D10: "Scale-out fabric: open multi-vendor Ethernet, RoCEv2, UEC-ready switch silicon"
+  D11: "SL-T: OT electrical and mechanical zones SL-2, DMZ SL-3 (assumption)"
+
+# Purdue / ISA-95 style levels used to place zones (reference model only).
+levels:
+  - {id: "L1-2", name: "Field and control: relays, meters, PLCs, BMS controllers"}
+  - {id: "L2-3", name: "Supervisory and site operations: BMS / EPMS servers, panels"}
+  - {id: "L3.5", name: "Industrial DMZ: DC-EPMS PRO, historian, jump host"}
+  - {id: "L4-5", name: "Enterprise and internet"}
+  - {id: "IT", name: "Compute and IT networks (outside the OT model)"}
+
+zones:
+  - {id: Z-OT-ELEC-A, level: "L1-2", sl_t: 2, kind: ot, path: a,
+     name: "Electrical path A: utility, MV, generators, UPS, distribution, Building D path A"}
+  - {id: Z-OT-ELEC-B, level: "L1-2", sl_t: 2, kind: ot, path: b,
+     name: "Electrical path B (independent of path A)"}
+  - {id: Z-OT-MECH, level: "L1-2", sl_t: 2, kind: ot,
+     name: "Mechanical: chillers, pumps, CDUs, heat rejection, weather"}
+  - {id: Z-OT-LIFE, level: "L1-2", sl_t: 2, kind: ot,
+     name: "Life safety and physical security (fire, VESDA, access); read-only integration"}
+  - {id: Z-OT-SCADA, level: "L2-3", sl_t: 2, kind: ot,
+     name: "Supervisory: BMS / EPMS panels and master workstation"}
+  - {id: Z-DMZ, level: "L3.5", sl_t: 3, kind: dmz,
+     name: "Industrial DMZ: DC-EPMS PRO, historian, jump host"}
+  - {id: Z-ENT, level: "L4-5", sl_t: null, kind: enterprise,
+     name: "Enterprise and internet"}
+  - {id: Z-IT-FE, level: "IT", sl_t: null, kind: it,
+     name: "Front-end (in-band) network: storage, users, orchestration"}
+  - {id: Z-IT-COMPUTE, level: "IT", sl_t: null, kind: it,
+     name: "GPU scale-out fabric (isolated data plane)"}
+  - {id: Z-IT-MGMT, level: "IT", sl_t: null, kind: it,
+     name: "Out-of-band management: BMCs, rack PDUs, power shelves"}
+
+# direction: up = from the lower level to the higher (read, telemetry);
+# down = commands toward the field; both = either.
+conduits:
+  - {id: C-01, a: Z-OT-ELEC-A, b: Z-OT-SCADA, direction: both, protocols: [modbus_tcp, bacnet_ip]}
+  - {id: C-02, a: Z-OT-ELEC-B, b: Z-OT-SCADA, direction: both, protocols: [modbus_tcp, bacnet_ip]}
+  - {id: C-03, a: Z-OT-MECH, b: Z-OT-SCADA, direction: both, protocols: [bacnet_ip, modbus_tcp]}
+  - {id: C-04, a: Z-OT-LIFE, b: Z-OT-SCADA, direction: up, protocols: [bacnet_ip]}
+  - {id: C-05, a: Z-OT-SCADA, b: Z-DMZ, direction: both, protocols: [opc_ua, https],
+     note: "DMZ to SCADA commands only through select-before-operate (Power Controls, BMS Connector), FACILITY_MANAGER session"}
+  - {id: C-06, a: Z-DMZ, b: Z-ENT, direction: both, protocols: [https]}
+  - {id: C-07, a: Z-IT-MGMT, b: Z-DMZ, direction: both, protocols: [redfish, snmp, ssh],
+     note: "Rack power and thermal telemetry up; administrator access down through the DMZ jump host"}
+  - {id: C-08, a: Z-IT-FE, b: Z-ENT, direction: both, protocols: [https, nfs, s3]}
+
+# Conduits that must never exist (checked).
+forbidden:
+  - {a: Z-OT-ELEC-A, b: Z-OT-ELEC-B, why: "2N: the two electrical paths share no network"}
+  - {a_kind: ot, b_kind: enterprise, why: "OT reaches the enterprise only through the DMZ"}
+  - {a_kind: ot, b_kind: it, why: "Compute and IT networks never touch OT zones directly"}
+  - {a: Z-IT-COMPUTE, b_any: true, why: "The GPU scale-out fabric is an isolated data plane"}
+
+# Zone assignment rules, first match wins. Site-model components by type,
+# BMS tags by id prefix. Electrical assets go to the zone of their path.
+assignment:
+  path_from_id: true           # *_a*, *_b*, *_d (Building D path A), *_d_b (path B)
+  component_types:
+    electrical: [utility_intake, genset, genset_farm, mv_bus, mv_switchgear, mv_transfer_controller,
+                 switchgear, transformer, ups, rpp, busway, mv_rectifier, sscb, dc_bus, bess,
+                 battery, breaker, fuel_pump, fuel_tank]
+    mechanical: [chiller, pump, cdu, coolant_pump, valve, filter, cooling_tower_field]
+    supervisory: [bms_panel, workstation]
+    it_mgmt: [it_rack]
+    logical: [system]          # groupings, not network assets
+  id_prefix_overrides:
+    genset_a_01_: electrical   # generator auxiliaries (probe, filter) follow the set
+    cdu_a_01_: mechanical
+  tag_prefixes:
+    "PWR.": electrical
+    "HVAC.": mechanical
+    "ENV.": mechanical
+    "FIRE.": life
+    "SEC.": life
+    "IT.": supervisory
+  # Legacy single-meter tags with no path in the name. Assumption: they
+  # read the path A intake and path A generator 1 meters.
+  tag_path_overrides:
+    "PWR.MAIN.UTIL_KW": a
+    "PWR.MAIN.VOLTAGE": a
+    "PWR.GEN1.STATUS": a
+    "PWR.GEN1.FUEL_LEVEL": a
+
+# Physical OT networks. Each electrical network serves one path only and
+# runs on its own cable route (physical 2N separation, checked).
+ot_networks:
+  - {id: net-ot-elec-a, zone: Z-OT-ELEC-A, path: a, topology: ring, route: "north cable tray and duct bank A",
+     switches: 12, note: "assumption: industrial managed switches, one ring per path"}
+  - {id: net-ot-elec-b, zone: Z-OT-ELEC-B, path: b, topology: ring, route: "south cable tray and duct bank B",
+     switches: 12, note: "assumption"}
+  - {id: net-ot-mech, zone: Z-OT-MECH, topology: ring, route: "mechanical plant trays", switches: 8, note: "assumption"}
+  - {id: net-ot-life, zone: Z-OT-LIFE, topology: star, route: "life safety riser", switches: 4,
+     note: "assumption; fire alarm wiring itself stays per the fire code, only the BACnet gateway is networked"}
+  - {id: net-ot-scada, zone: Z-OT-SCADA, topology: dual-star, route: "control room", switches: 2, note: "assumption"}
+
+# IT fabrics. Port counts per rack and per switch drive the computed sizing.
+fabrics:
+  rack:
+    gpus_per_rack: 72          # source: NVIDIA GB200 / GB300 NVL72 (72 GPUs per NVLink domain). DC-EPMS-090
+    trays_per_rack: 18         # source: NVIDIA Enterprise RA, NVL72 (18 compute trays)
+  compute:
+    tiers: 2
+    leaf_down_fraction: 0.5    # non-blocking: half the leaf ports down, half up
+    switch_ports_400g: 256     # assumption: 102.4 Tb/s switch silicon (e.g. Broadcom Tomahawk 6) as 256 x 400G
+    phases:
+      phase_1:
+        rack_count_from: pue_targets.phase_1.rack_count
+        ports_per_gpu: 1       # assumption, verify: GB200 NVL72 with 400G NICs
+        port_gbps: 400
+      phase_2:
+        rack_count_from: building_d.it.racks
+        ports_per_gpu: 2       # source: ConnectX-8 in Ethernet mode, 2 x 400 GbE; one port per plane (dual plane)
+        port_gbps: 400
+  front_end:
+    ports_per_tray: 1          # source: Cisco GB300 NVL72 RA, one BlueField-3 per tray for north-south
+    port_gbps: 400             # assumption
+    switch_ports: 128          # assumption: 51.2 Tb/s switch as 128 x 400G
+    leaf_down_fraction: 0.5
+  management:
+    ports_per_tray: 3          # source: NVIDIA Enterprise RA, 3 x 1 Gb/s per tray for out-of-band management
+    other_ports_per_rack: 12   # assumption: NVLink switch trays, power shelves, rack PDUs
+    switch_ports: 48           # assumption: 48 x 1G management switch
+
+notes:
+  - "Not a risk assessment: zones and SL-T values follow decision D11 and would need IEC 62443-3-2 work to confirm."
+  - "No traffic inspection exists on these networks (OT Security OT-NET-01 stays open)."
+  - "The project labels Building D racks 'GB300 NVL144'; NVIDIA documents the product as GB300 NVL72. Sizing uses 72 GPUs per rack (DC-EPMS-090)."

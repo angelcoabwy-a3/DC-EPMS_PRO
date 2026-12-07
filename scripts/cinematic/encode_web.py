@@ -161,7 +161,11 @@ def main() -> int:
         "rendered_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ"),
         "label": "DESIGN CONCEPT: simulated facility, rendered in Blender from the site plan",
     }
-    (args.out_dir / MANIFEST).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    # DC-EPMS-089: LF on every platform (pre-commit mixed-line-ending,
+    # core.autocrlf=true on the operator's Windows checkout).
+    (args.out_dir / MANIFEST).write_text(
+        json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n"
+    )
     print(
         f"[OK] published to {args.out_dir.relative_to(ROOT) if args.out_dir.is_relative_to(ROOT) else args.out_dir}"
     )

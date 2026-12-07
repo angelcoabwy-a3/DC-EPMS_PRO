@@ -367,9 +367,20 @@ async def collect_facts(app: FastAPI, bms: Any | None) -> dict[str, Any]:
     except Exception as e:
         log.warning("[ot-security] edge facts failed: %s", e)
         facts["edge"] = {"available": False, "error": str(e)[:200]}
+    # P5-A1 (ADR-027): zones and conduits come from the network design
+    # model; "modelled" means the model loads AND passes its checks.
+    try:
+        from backend.network_model import ot_security_facts
+
+        facts["network"] = ot_security_facts()
+    except Exception as e:
+        log.warning("[ot-security] network facts failed: %s", e)
+        facts["network"] = {"modelled": False, "valid": False, "error": str(e)[:200]}
     facts["monitoring"] = {
         "traffic_inspection": False,
-        "zones_and_conduits_modelled": False,
+        "zones_and_conduits_modelled": bool(
+            facts["network"].get("modelled") and facts["network"].get("valid")
+        ),
     }
     return facts
 
@@ -879,15 +890,53 @@ def evaluate_checks(facts: dict[str, Any]) -> list[dict[str, Any]]:
                 "and a detection pipeline.",
             )
         )
-    if not monitoring.get("zones_and_conduits_modelled"):
+    network = facts.get("network") or {}
+    if monitoring.get("zones_and_conduits_modelled"):
+        checks.append(
+            _check(
+                "OT-NET-02",
+                STATUS_PASS,
+                None,
+                "Zones and conduits are modelled",
+                f"config/design/network.yml places {network.get('assets', 0)} assets "
+                f"(site-model components and BMS tags) in {network.get('zones', 0)} zones "
+                f"joined by {network.get('conduits', 0)} declared conduits; the model "
+                "passes its checks (ADR-027). Design, not a risk assessment.",
+                "IEC 62443-3-3 SR 5.1 (network segmentation)",
+            )
+        )
+        bypass = network.get("dmz_bypass") or []
+        checks.append(
+            _check(
+                "OT-NET-03",
+                STATUS_PASS if not bypass else STATUS_FAIL,
+                None if not bypass else "high",
+                "OT reaches the enterprise only through the DMZ",
+                "No conduit joins an OT zone to the enterprise or to an IT zone directly."
+                if not bypass
+                else "Conduits bypass the DMZ: " + "; ".join(bypass[:3]),
+                "IEC 62443-3-3 SR 5.1 (network segmentation); SR 5.2 (zone boundary protection)",
+                "Route the flow through the DMZ conduit and remove the direct conduit.",
+            )
+        )
+    else:
+        detail = (
+            "config/site_model.yml describes the electrical and cooling "
+            "topology but assigns no security zone or conduit to any asset."
+        )
+        if network.get("modelled") and not network.get("valid"):
+            detail = (
+                "config/design/network.yml exists but fails its checks: "
+                + ", ".join(network.get("failed_checks") or ["load error"])
+                + "."
+            )
         checks.append(
             _check(
                 "OT-NET-02",
                 STATUS_FAIL,
                 "low",
                 "Zones and conduits are not modelled",
-                "config/site_model.yml describes the electrical and cooling "
-                "topology but assigns no security zone or conduit to any asset.",
+                detail,
                 "IEC 62443-3-3 SR 5.1 (network segmentation)",
                 "Add a zone attribute per component and declare the conduits "
                 "between zones in the site model.",

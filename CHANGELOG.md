@@ -13,6 +13,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P5-A1 (2026-12-07): network and IT layer model (ADR-027)
+
+Base `b482ffb`. Operator decisions D10 (GPU scale-out: open multi-vendor
+Ethernet) and D11 (SL-T: OT zones SL-2, DMZ SL-3).
+
+- **`config/design/network.yml`** (DESIGN CONCEPT): ten zones on
+  Purdue-style levels (path A and path B electrical, mechanical, life
+  safety and security, supervisory, industrial DMZ, enterprise, front-end,
+  GPU scale-out, out-of-band management), eight conduits with direction
+  and protocols, forbidden conduits (A to B, OT to enterprise or IT
+  without the DMZ, anything into the GPU fabric), assignment rules,
+  physical OT networks (one per electrical path, separate cable routes)
+  and fabric inputs.
+- **`backend/network_model.py`**: every site-model component and BMS tag
+  gets a zone (248 assets, 2 logical groupings skipped); IT fabrics sized
+  from the rack counts in `pue_targets.yml` and `building_d.yml`; 13
+  checks. `GET /api/design/network` (read-only).
+- **D10 reality check**: the GB300 NVL72 NICs are integrated NVIDIA
+  ConnectX-8 (800 Gb/s XDR InfiniBand or 2 x 400 GbE per NVIDIA). No Ultra
+  Ethernet transport support was found for them, so the fabric is RoCEv2
+  over 2 x 400 GbE per GPU, dual plane, on UEC-ready switch silicon.
+  Computed: Phase 2 18,000 GPUs, 282 leaf / 142 spine; Phase 1 8,496
+  GPUs, 67 leaf / 34 spine (2 tiers, non-blocking, 256 x 400G switches
+  assumed). InfiniBand and Spectrum-X kept in ADR-027 as evaluated
+  options; Microsoft runs Quantum-X800 InfiniBand for its GB300 cluster.
+- **OT Security**: OT-NET-02 now reads the model and passes only when it
+  loads and passes; new OT-NET-03 (high) fails if a conduit bypasses the
+  DMZ. OT-NET-01 (no traffic inspection) stays open.
+- Found while building: the first assignment rules left three BMS tags
+  without a zone (`PWR.RPP_A1.*`, `PWR.RPP_B1.*`); the validator failed
+  NW-ASSETS and the rule was fixed.
+- Found while building, **reported, not fixed here**: the site model feeds
+  both Building D rectifier paths from one generator bus and one step-up
+  transformer (`gen_farm_d`, `mv_bus_d`, `stepup_xfmr_d`), a common point
+  that contradicts ADR-021 revision 3. Shown as WARN NW-SHARED-FEED under
+  the open DC-EPMS-076 (model closure, roadmap P6).
+- **DC-EPMS-089 RESOLVED**: `encode_web.py` wrote `manifest.json` with
+  platform line endings; with `core.autocrlf=true` on Windows the
+  pre-commit `mixed-line-ending` hook rejected the first commit of the
+  film. Written with LF now; fenced in `tests/test_cinematic.py`.
+- **DC-EPMS-090 (LOW, open)**: the project labels Building D racks
+  "GB300 NVL144"; NVIDIA documents the product as GB300 NVL72 (72 GPUs
+  per NVLink domain). The network sizing uses 72; the label correction
+  touches many files and gets its own lot.
+- Landing ADR count 25 to 26.
+- Fences: `tests/test_network_model.py` (30); LF fence in `tests/test_cinematic.py`.
+- Floors (Linux): pytest 2355 passed on legacy and v2 (+30), 3 pre-existing
+  optimizer errors; vitest 1077 / 67 files (unchanged).
+
 ### Polish P4-C fix (2026-12-07): absolute render paths (DC-EPMS-088)
 
 Base `b1614cb`.

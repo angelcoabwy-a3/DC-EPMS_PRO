@@ -169,6 +169,8 @@ def test_encode_publishes_mp4_poster_and_manifest(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     m = json.loads((out / "manifest.json").read_text("utf-8"))
     assert m["available"] is True
+    # DC-EPMS-089: LF only, whatever the platform.
+    assert b"\r" not in (out / "manifest.json").read_bytes()
     assert (out / encode_web.MP4).stat().st_size == m["bytes"] <= encode_web.BUDGET_KB * 1024
     assert (out / encode_web.POSTER).exists()
     assert m["seconds"] == pytest.approx(1.0, abs=0.2)
