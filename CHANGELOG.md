@@ -13,6 +13,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P3-A (2026-12-07): public landing before sign-in; v0.18.0
+
+Base `4aed025`. Operator decision D4 = A (landing page, login stays
+mandatory; no guest account).
+
+- The signed-out state is now a landing page instead of a bare form:
+  positioning, author, three actions (MOP verification demo at
+  `/?demo=1`, which already runs without a session; Request access on
+  LinkedIn; source on GitHub), the sign-in card, six capability tiles
+  aligned with the Data Centre Operations profile (electrical, liquid
+  cooling, automation and BMS, OT cybersecurity, emergency operations,
+  design), four real screenshots (WebP, 37-95 KB each, under the public
+  `/assets/` prefix) and an honest-scope note. `body.landing-mode` (set by
+  `views/login.js`) hides the nav, side panel, telemetry strip and status
+  pills. Static content only: no script and no protected API call.
+- The old login sub-title listed the demo account names; removed.
+- OT Security screenshot taken on a production-like instance (gate on,
+  secrets and per-user passwords set): 0 critical, 0 high, 8 passing.
+- Every figure on the page is derived from its source in
+  `tests/test_landing_page.py`: UPS / generator counts and kV from
+  `power_plant.yml`, racks from the Building D design model, ADR count
+  from `docs/adr`, drill count from `config/training_drills`, test count
+  as a lower bound.
+- **DC-EPMS-085 RESOLVED (found here)**: a percentage channel pinned by a
+  plant overlay (Building D BESS SOC at 100 %) read 101 % after the
+  simulator's jitter; pinned `*_pct` channels are clipped to 0-100.
+- Version 0.18.0 (backend `__version__`, `package.json`, `pyproject.toml`,
+  `core/version.js`, index.html literals). Tag after push.
+- Floors (Linux): pytest 2290 passed on legacy and v2 (+12), 3
+  pre-existing optimizer errors; vitest 1029 / 64 files (+1).
+
 ### Polish P2-A (2026-12-06): grouped navigation
 
 Base `55ce275` (DC-EPMS-084 lot). Roadmap `claude/05_ROADMAP_POLISH_2026-12-06.md`.

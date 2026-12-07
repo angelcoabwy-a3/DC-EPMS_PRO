@@ -211,7 +211,7 @@
 
             <div class="nav-section" style="margin-top:auto;padding-top:20px">
                 <div style="font-size:9px;color:#6C737D;font-family:monospace;letter-spacing:0.5px">
-                    DC-EPMS PRO <span data-app-version-stamp>v0.17.0</span><br>
+                    DC-EPMS PRO <span data-app-version-stamp>v0.18.0</span><br>
                     <span id="build-ts" style="color:#4CAF50">● online</span>
                 </div>
             </div>
@@ -1713,22 +1713,116 @@
                  gate in main.js shows it when no valid JWT is in
                  localStorage and hides every other view. Form fields
                  wired by frontend/assets/js/views/login.js. -->
-            <div class="view" id="view-login" hidden>
-                <div class="view-hdr">
-                    <h2>Sign in -- DC-EPMS PRO</h2>
-                    <div class="view-sub">JWT-gated IAM (Epic 10). Demo users: operator / technician / safety_a / safety_b / manager.</div>
+            <div class="view landing" id="view-login" hidden>
+                <!-- P3-A (roadmap 05, decision D4 = A): public landing before
+                     sign-in. Static content only; nothing here calls a
+                     protected API. The sign-in form keeps the ids and
+                     data-login-* hooks that views/login.js wires. Figures
+                     are fenced by tests/test_landing_page.py. -->
+                <div class="landing-hero">
+                    <div class="landing-copy">
+                        <div class="landing-eyebrow">A3-Alpha Toronto Area &middot; 67 MW AI factory &middot; simulated</div>
+                        <h1 class="landing-title">A 67 MW AI data centre, operated from one screen.</h1>
+                        <p class="landing-lede">DC-EPMS PRO is an operations and training platform for a
+                            simulated AI factory designed to a Tier IV target: 2N power at 13.8 kV,
+                            direct liquid cooling, BMS integration, OT security and graded emergency
+                            drills. Designed and built by Wilmer Y. Angel Beltran.</p>
+                        <div class="landing-actions">
+                            <a class="landing-btn landing-btn-primary" href="/?demo=1" data-landing-demo>Try the MOP verification demo</a>
+                            <a class="landing-btn" href="https://www.linkedin.com/in/wilmer-angel/" target="_blank" rel="noopener noreferrer">Request access</a>
+                            <a class="landing-btn" href="https://github.com/angelcoabwy-a3/DC-EPMS_PRO" target="_blank" rel="noopener noreferrer">Source code</a>
+                        </div>
+                        <p class="landing-note">The demo needs no account. The full platform needs one: roles and
+                            identity come from the session on every control and approval route.</p>
+                    </div>
+                    <div class="landing-signin">
+                        <h2 class="landing-signin-title">Sign in</h2>
+                        <div data-login-form class="login-form">
+                            <label>Username
+                                <input id="login-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+                            </label>
+                            <label>Password
+                                <input id="login-password" type="password" autocomplete="current-password">
+                            </label>
+                            <button data-login-submit type="button">Sign in</button>
+                            <div data-login-error role="alert" style="display:none;"></div>
+                            <div data-login-banner></div>
+                        </div>
+                    </div>
                 </div>
-                <div data-login-form class="login-form">
-                    <label>Username
-                        <input id="login-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
-                    </label>
-                    <label>Password
-                        <input id="login-password" type="password" autocomplete="current-password">
-                    </label>
-                    <button data-login-submit type="button">Sign in</button>
-                    <div data-login-error role="alert" style="display:none;"></div>
-                    <div data-login-banner></div>
-                </div>
+
+                <section class="landing-section" aria-labelledby="landing-caps">
+                    <h2 class="landing-h2" id="landing-caps">What it covers</h2>
+                    <div class="landing-caps">
+                        <article class="landing-cap">
+                            <h3>Electrical and electromechanical</h3>
+                            <p>2N plant: 16 UPS blocks and 18 generators at 13.8 kV, medium-voltage transfer with
+                                interlocks, live single-line diagram, select-before-operate, field views of the
+                                switchgear, transformer, generator fuel and battery room.</p>
+                        </article>
+                        <article class="landing-cap">
+                            <h3>Liquid cooling</h3>
+                            <p>DLC loops, CDUs and chillers in a first-principles physics engine; rack heat map,
+                                and a 3D hall of Building D with 250 racks on an 800 VDC bus.</p>
+                        </article>
+                        <article class="landing-cap">
+                            <h3>Automation and BMS</h3>
+                            <p>BMS connector with writable tags behind role checks, ISA-18.2 alarm states, and
+                                anomaly alarms confirmed by a Kalman innovation test instead of a raw 3-sigma rule.</p>
+                        </article>
+                        <article class="landing-cap">
+                            <h3>OT cybersecurity</h3>
+                            <p>Session-based roles on every control and approval route. An OT Security view
+                                checks its own guards at request time, mapped to IEC 62443-3-3 requirements.</p>
+                        </article>
+                        <article class="landing-cap">
+                            <h3>Emergency operations</h3>
+                            <p>13 graded drills: utility loss, retransfer, UPS faults, MV isolation in OSHA
+                                lockout order, battery room, false generator start. Printable reports.</p>
+                        </article>
+                        <article class="landing-cap">
+                            <h3>Design</h3>
+                            <p>Building D sized from requirements in a versioned design model: rectifiers, BESS,
+                                busways, generation and N+1 margins, each figure traceable to a decision record.</p>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="landing-section" aria-labelledby="landing-screens">
+                    <h2 class="landing-h2" id="landing-screens">Screens</h2>
+                    <div class="landing-shots">
+                        <figure class="landing-shot">
+                            <img src="/assets/img/landing/power_sld.webp" width="1200" height="713" loading="lazy"
+                                 alt="Power single-line diagram with path status, alarms and the drill selector">
+                            <figcaption>Power: 2N single-line diagram, live plant state and drills.</figcaption>
+                        </figure>
+                        <figure class="landing-shot">
+                            <img src="/assets/img/landing/hall_3d.webp" width="1200" height="941" loading="lazy"
+                                 alt="3D view of Building D with 800 VDC busways, DLC piping and live readings">
+                            <figcaption>Building D: 250 racks, 800 VDC busways, DLC, live simulator values.</figcaption>
+                        </figure>
+                        <figure class="landing-shot">
+                            <img src="/assets/img/landing/ot_security.webp" width="1200" height="941" loading="lazy"
+                                 alt="OT Security posture with no critical or high findings and eight passing checks">
+                            <figcaption>OT Security: self-checks with honest open findings.</figcaption>
+                        </figure>
+                        <figure class="landing-shot">
+                            <img src="/assets/img/landing/mission_control.webp" width="1200" height="941" loading="lazy"
+                                 alt="Mission Control isometric view of buildings A, B, D and the yard">
+                            <figcaption>Mission Control: the campus at a glance.</figcaption>
+                        </figure>
+                    </div>
+                </section>
+
+                <section class="landing-section landing-evidence" aria-label="Evidence">
+                    <div><strong>3,000+</strong><span>automated tests (pytest and vitest)</span></div>
+                    <div><strong>24</strong><span>architecture decision records</span></div>
+                    <div><strong>13</strong><span>graded operator drills</span></div>
+                    <div><strong>Open</strong><span>source code on GitHub</span></div>
+                </section>
+
+                <p class="landing-scope">All plant data is simulated. Figures marked DESIGN come from the design
+                    model; no field equipment is connected. Equipment names are used as design references only.</p>
             </div>
 
             <!-- ══════════ View: Quantum (Epic 9 -- BB84 simulator) ══════
@@ -2447,7 +2541,7 @@
     </main>
 
     <footer class="app-footer">
-        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.17.0</span></div>
+        <div class="footer-item">DC-EPMS PRO <span data-app-version-stamp>v0.18.0</span></div>
         <div class="footer-item">© A-Cubed Semiconductor</div>
         <div style="flex:1"></div>
         <div class="footer-item" data-demo-chrome="footer-telemetry">SSE telemetry: 5s · Incidents: 10s · Health: 15s</div>

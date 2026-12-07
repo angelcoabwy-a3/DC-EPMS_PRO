@@ -492,6 +492,10 @@ class TelemetrySimulator:
                     value = pinned[ch_id]
                     jitter = samples - float(np.mean(samples))
                     samples = value + jitter if value != 0.0 else np.zeros_like(samples)
+                    if metric.endswith("_pct"):
+                        # DC-EPMS-085: a percentage pinned at 100 (BESS SOC
+                        # from the Building D plant) plus jitter read 101 %.
+                        samples = np.clip(samples, 0.0, 100.0)
                 state = self._anomalies.get(ch_id)
                 if state is not None:
                     delta = ANOMALY_PROFILES.get(state.kind, {}).get(metric, 0.0)

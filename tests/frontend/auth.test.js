@@ -337,4 +337,13 @@ describe('Epic 10 -- showLoginView / hideLoginView', () => {
         expect(document.getElementById('view-login').hidden).toBe(true);
         expect(document.getElementById('view-other').hidden).toBe(false);
     });
+
+    it('P3-A: the signed-out state is the landing (body.landing-mode on, off after sign-in)', () => {
+        mountLoginDOM();
+        document.body.classList.remove('landing-mode');
+        loginView.showLoginView();
+        expect(document.body.classList.contains('landing-mode')).toBe(true);
+        loginView.hideLoginView();
+        expect(document.body.classList.contains('landing-mode')).toBe(false);
+    });
 });

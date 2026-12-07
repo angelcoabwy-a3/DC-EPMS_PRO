@@ -130,6 +130,9 @@ function showLoginView() {
     });
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) sidebar.classList.add('login-locked');
+    // P3-A: the signed-out state is the public landing page; the app
+    // chrome (nav, side panel, telemetry strip, status pills) is hidden.
+    document.body.classList.add('landing-mode');
 }
 
 function hideLoginView() {
@@ -137,6 +140,7 @@ function hideLoginView() {
     if (login) login.hidden = true;
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) sidebar.classList.remove('login-locked');
+    document.body.classList.remove('landing-mode');
 }
 
 function reset() {
