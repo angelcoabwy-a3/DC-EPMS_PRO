@@ -222,7 +222,8 @@ body {
 }
 .nav-item-tag {
     font-size: 8.5px;
-    color: var(--warn, #f59e0b);
+    /* P2-A: neutral; amber stays reserved for warning states. */
+    color: var(--text-muted);
     margin-left: 4px;
     letter-spacing: 0.5px;
     vertical-align: super;
@@ -3585,6 +3586,45 @@ body {
 .nav-section {
     margin-bottom: 20px;
 }
+
+/* P2-A grouped navigation (roadmap 05). */
+.nav-group {
+    margin-bottom: 14px;
+}
+.nav-group-title {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 0 12px 4px;
+}
+.nav-group-labs > summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+.nav-group-labs > summary::-webkit-details-marker { display: none; }
+.nav-group-labs > summary::before {
+    content: "\25B8";
+    display: inline-block;
+    width: 10px;
+    margin-right: 4px;
+    transition: transform 0.15s;
+}
+.nav-group-labs[open] > summary::before { transform: rotate(90deg); }
+.nav-group-labs > summary:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+}
+.nav-group-note {
+    font-weight: 400;
+    letter-spacing: 0.3px;
+    text-transform: none;
+    color: var(--text-dim);
+}
+.nav-item[hidden],
+.nav-group[hidden] { display: none !important; }
 
 .nav-item {
     display: flex;

@@ -27,6 +27,7 @@ import { initShiSparkline } from './core/shi_sparkline.js';
 import { initPueWidget } from './core/pue_widget.js';
 import { initSound } from './core/sound.js';
 import { initKeyboard } from './core/keyboard.js';
+import { initNavGroups } from './core/nav_groups.js';
 import { initHeatOverlay } from './core/heat_overlay.js';
 import { initPowerSld } from './core/power_sld.js';
 import { startTelemetry } from './core/telemetry_engine.js';
@@ -87,6 +88,7 @@ initShiSparkline();
 initPueWidget();
 initSound();
 initKeyboard();
+initNavGroups(); // P2-A grouped nav: Labs in public mode, Optimizer when OFF
 initHeatOverlay();
 // Power grid DAG engine must come BEFORE power_sld + iso (subscribers bind early)
 initPowerGrid();

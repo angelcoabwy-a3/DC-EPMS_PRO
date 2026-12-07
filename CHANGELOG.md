@@ -13,6 +13,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Polish P2-A (2026-12-06): grouped navigation
+
+Base `55ce275` (DC-EPMS-084 lot). Roadmap `claude/05_ROADMAP_POLISH_2026-12-06.md`.
+
+- The flat 25-entry nav becomes 7 titled groups: Operation (Overview,
+  Mission Control, Incidents, Power & UPS, Power Controls, Cooling, Rack
+  Heatmap, 3D Hall), Procedures & Safety, Training & Simulation, Analysis,
+  Assistant, OT & Integration, and Labs (Quantum BB84, Gemini ER),
+  folded by default.
+- Every nav-item stays in the DOM: views navigate by clicking
+  `.nav-item[data-route]` and hash URLs still reach every view. Shortcuts
+  1..9 now land on the Operation group.
+- `core/nav_groups.js`: Labs hidden when `/api/health` reports mode
+  `public` and opened when the active route is inside it; Optimizer
+  hidden while `/api/optimizer/health` answers 503 (shown on any other
+  answer, never hidden on a guess).
+- "hackathon" tag removed from MOP Verification; nav tags neutral grey
+  instead of amber (amber reserved for warning states).
+- Deferred to P2-B (they touch the header layout and demo mode, not only
+  groups and labels): shift report to the top bar, USD export as a
+  button.
+- Floors (Linux): pytest 2278 passed (unchanged), 3 pre-existing
+  optimizer errors; vitest 1028 / 64 files (+13).
+
 ### DC-EPMS-084 (2026-12-06): every approval takes role and identity from the session (ADR-025)
 
 Base `e3b8b8c`. Operator GO: all approval surfaces at once.
