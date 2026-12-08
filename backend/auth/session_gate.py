@@ -26,7 +26,8 @@ When ON, a request passes if it carries a valid JWT in either:
 
 Always public (allow-list, exact or prefix):
   * ``/`` , ``/favicon.ico`` , ``/assets/*``  -- the static SPA shell
-  * ``/api/health``                           -- platform healthcheck
+  * ``/api/health`` , ``/api/v1/health``      -- platform healthcheck
+    (the versioned alias answers the same DC-EPMS-071 public payload)
   * ``/api/auth/login``                       -- to obtain a session
   * ``/api/copilot/mop/*``                    -- the Meta-hackathon MOP
     Verification demo (``?demo=1``), which runs without a login and
@@ -64,6 +65,7 @@ _PUBLIC_EXACT = frozenset(
         "/",
         "/favicon.ico",
         "/api/health",
+        "/api/v1/health",
         "/api/auth/login",
     }
 )
@@ -99,7 +101,7 @@ def _extract_token(scope: dict[str, Any]) -> str | None:
         if name == "authorization":
             value = raw_value.decode("latin-1").strip()
             if value.lower().startswith(_BEARER_PREFIX):
-                token = value[len(_BEARER_PREFIX):].strip()
+                token: str = value[len(_BEARER_PREFIX) :].strip()
                 if token:
                     return token
         elif name == "cookie":
@@ -126,9 +128,7 @@ async def _reject_http(send: Any, status: int, detail: str) -> None:
     ]
     if status == 401:
         headers.append((b"www-authenticate", b"Bearer"))
-    await send(
-        {"type": "http.response.start", "status": status, "headers": headers}
-    )
+    await send({"type": "http.response.start", "status": status, "headers": headers})
     await send({"type": "http.response.body", "body": body})
 
 

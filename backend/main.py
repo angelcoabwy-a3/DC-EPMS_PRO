@@ -107,8 +107,30 @@ _PG_HOST = os.environ.get("PG_HOST", "localhost")
 _PG_PORT = os.environ.get("PG_PORT", "5432")
 _PG_DB = os.environ.get("PG_DB", "dcepms")
 _PG_USER = os.environ.get("PG_USER", "epms")
+
+
+def _read_secret_file(env_name: str) -> str | None:
+    """Value of the file named by ``env_name`` (container secrets), or None.
+
+    K1 (deploy/dc-twin-infra) mounts the database password as a file at
+    /run/secrets/pg_password and sets PG_PASSWORD_FILE, so the password
+    never travels in the container environment.
+    """
+    path = os.environ.get(env_name, "").strip()
+    if not path:
+        return None
+    try:
+        value = pathlib.Path(path).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return value or None
+
+
 _PG_PWD = (
-    os.environ.get("PG_PASSWORD") or os.environ.get("DEV_DB_PASSWORD") or "epms_dev_only_change_me"
+    _read_secret_file("PG_PASSWORD_FILE")
+    or os.environ.get("PG_PASSWORD")
+    or os.environ.get("DEV_DB_PASSWORD")
+    or "epms_dev_only_change_me"
 )
 PG_DSN = f"postgresql://{_PG_USER}:{_PG_PWD}@{_PG_HOST}:{_PG_PORT}/{_PG_DB}"
 
@@ -1004,6 +1026,7 @@ def _is_loopback_url(url: str) -> bool:
 
 
 @app.get("/api/health")
+@app.get("/api/v1/health")
 async def health():
     """Unified health check.
 
@@ -3580,6 +3603,17 @@ try:
     log.info("[T3.1] Hermes WebSocket stream mounted at WS /api/hermes")
 except Exception as e:
     log.error(f"[T3.1] Hermes WebSocket mount failed: {e}")
+
+# ==============================================================
+#  K1b: WS /ws/telemetry - 500 ms twin telemetry (deploy/dc-twin-infra)
+# ==============================================================
+try:
+    from backend import telemetry_ws
+
+    app.include_router(telemetry_ws.router)
+    log.info("[K1b] twin telemetry WebSocket mounted at WS /ws/telemetry")
+except Exception as e:
+    log.error(f"[K1b] twin telemetry WebSocket mount failed: {e}")
 
 
 # Edge track (gateway-rs phase 2 Batch C) — v1 proto ingest from the

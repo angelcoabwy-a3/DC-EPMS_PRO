@@ -34,6 +34,15 @@ CET approving at the HMI -- Hermes never actuates /api/bms/write itself.
 That gate is deliberate: ADR-006 Deterministic Sandbox + the F3-3 RBAC
 control on BMS writes. The engine RECOMMENDS; the human AUTHORISES.
 
+Live tick tap (K1b)
+-------------------
+Every LIVE Kalman tick (schema channel_innovations) is recorded in a
+module-level tap (``record_live_tick`` / ``live_tick``). The 500 ms
+``/ws/telemetry`` stream (backend/telemetry_ws.py) reads the tap
+instead of computing its own window, so two consumers never advance
+the shared simulator and Kalman state twice per tick. The
+representative fallback frame is NEVER recorded in the tap.
+
 Mounted by backend/main.py:  app.include_router(hermes.router)
 Endpoint:  WS /api/hermes
 """
@@ -69,9 +78,9 @@ _HALL_TEMP_BASE_C = 22.6
 _DELTA_T_BASE_C = 4.6
 
 # ── Edge-healing detection thresholds ────────────────────────────────
-EDGE_HEALING_Z_THRESHOLD = 3.0          # Kalman z-score breach level
-EDGE_HEALING_SUSTAIN = 3                # consecutive ticks before recommend
-_CRITICAL_ASSET_PREFIXES = ("cdu", "genset")   # primary infrastructure
+EDGE_HEALING_Z_THRESHOLD = 3.0  # Kalman z-score breach level
+EDGE_HEALING_SUSTAIN = 3  # consecutive ticks before recommend
+_CRITICAL_ASSET_PREFIXES = ("cdu", "genset")  # primary infrastructure
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -215,6 +224,39 @@ def _real_telemetry_frame() -> dict:
     }
 
 
+# ─────────────────────────────────────────────────────────────────────
+#  Live tick tap (K1b): shared by Hermes and /ws/telemetry
+# ─────────────────────────────────────────────────────────────────────
+_live_tap: dict = {"seq": 0, "mono": None, "payload": None}
+
+
+def record_live_tick(payload: dict) -> int:
+    """Store one LIVE channel_innovations payload; return its tap seq.
+
+    Only real simulator + Kalman ticks belong here. Anything else
+    (the representative legacy_kpi fallback) is rejected so a reader
+    of the tap can never relay synthetic values.
+    """
+    if payload.get("schema") != "channel_innovations":
+        raise ValueError("only live channel_innovations payloads enter the tap")
+    _live_tap["seq"] = int(_live_tap["seq"]) + 1
+    _live_tap["mono"] = time.monotonic()
+    _live_tap["payload"] = payload
+    return int(_live_tap["seq"])
+
+
+def live_tick() -> tuple[int, float | None, dict | None]:
+    """(seq, monotonic time of the tick, payload) of the newest live tick."""
+    return int(_live_tap["seq"]), _live_tap["mono"], _live_tap["payload"]
+
+
+def reset_live_tap() -> None:
+    """Test helper -- forget the recorded tick."""
+    _live_tap["seq"] = 0
+    _live_tap["mono"] = None
+    _live_tap["payload"] = None
+
+
 def latest_kalman_channels() -> dict:
     """Public tap for the latest per-channel Kalman payload.
 
@@ -225,7 +267,7 @@ def latest_kalman_channels() -> dict:
     unavailable, so callers never need to guard the import.
     """
     try:
-        return _real_telemetry_frame().get("channels", {})
+        return dict(_real_telemetry_frame().get("channels", {}))
     except Exception as e:
         log.debug("[hermes] latest_kalman_channels unavailable: %s", e)
         return {}
@@ -280,9 +322,11 @@ async def _safety_officer_eval(asset_id: str, max_z: float) -> dict:
 
         orch = get_orchestrator()
         ctx = ConsultContext(
-            query=(f"Edge-healing: critical asset {asset_id} Kalman z={max_z:.2f} "
-                   f"sustained {EDGE_HEALING_SUSTAIN} ticks. Evaluate automated "
-                   f"containment isolation."),
+            query=(
+                f"Edge-healing: critical asset {asset_id} Kalman z={max_z:.2f} "
+                f"sustained {EDGE_HEALING_SUSTAIN} ticks. Evaluate automated "
+                f"containment isolation."
+            ),
             asset_id=asset_id,
         )
         result = await orch.consult(ctx)
@@ -298,21 +342,29 @@ async def _safety_officer_eval(asset_id: str, max_z: float) -> dict:
 async def _trigger_edge_healing(asset_id: str, max_z: float, sustain: int) -> None:
     """Emit a CET-gated EDGE_HEALING_RECOMMENDED alert. Does NOT actuate."""
     verdict = await _safety_officer_eval(asset_id, max_z)
-    emit_event("cmms_alerts", {
-        "event": "EDGE_HEALING_RECOMMENDED",
-        "asset_id": asset_id,
-        "max_z": round(max_z, 2),
-        "sustain_ticks": sustain,
-        "severity": "high",
-        "safety_officer": verdict,
-        "recommended_action": "AUTOMATED_CONTAINMENT_ISOLATION",
-        "actuation": "CET_APPROVAL_REQUIRED",
-        "note": ("Per ADR-006 the BMS write is gated behind CET approval at the "
-                 "HMI -- Hermes recommends, the CET authorises."),
-    })
+    emit_event(
+        "cmms_alerts",
+        {
+            "event": "EDGE_HEALING_RECOMMENDED",
+            "asset_id": asset_id,
+            "max_z": round(max_z, 2),
+            "sustain_ticks": sustain,
+            "severity": "high",
+            "safety_officer": verdict,
+            "recommended_action": "AUTOMATED_CONTAINMENT_ISOLATION",
+            "actuation": "CET_APPROVAL_REQUIRED",
+            "note": (
+                "Per ADR-006 the BMS write is gated behind CET approval at the "
+                "HMI -- Hermes recommends, the CET authorises."
+            ),
+        },
+    )
     log.warning(
         "[hermes] EDGE_HEALING_RECOMMENDED asset=%s z=%.2f sustain=%d safety=%s",
-        asset_id, max_z, sustain, verdict.get("consensus"),
+        asset_id,
+        max_z,
+        sustain,
+        verdict.get("consensus"),
     )
 
 
@@ -338,8 +390,10 @@ async def _detect_edge_healing(channels: dict) -> None:
     for asset_id, z in crit_z.items():
         if z > EDGE_HEALING_Z_THRESHOLD:
             _edge_healing_state[asset_id] = _edge_healing_state.get(asset_id, 0) + 1
-            if (_edge_healing_state[asset_id] >= EDGE_HEALING_SUSTAIN
-                    and asset_id not in _edge_healing_recommended):
+            if (
+                _edge_healing_state[asset_id] >= EDGE_HEALING_SUSTAIN
+                and asset_id not in _edge_healing_recommended
+            ):
                 _edge_healing_recommended.add(asset_id)
                 await _trigger_edge_healing(asset_id, z, _edge_healing_state[asset_id])
         else:
@@ -362,6 +416,7 @@ async def _process_telemetry_channels(channels: dict) -> None:
     # (a) restore the predictive Work-Order feed
     try:
         from cmms_predictive_trigger import get_predictive_trigger
+
         await get_predictive_trigger().handle_payload(channels)
     except Exception as e:
         log.debug("[hermes] predictive trigger feed skipped: %s", e)
@@ -397,6 +452,8 @@ async def _broadcast_loop() -> None:
         while True:
             seq += 1
             payload = _telemetry_payload(seq)
+            if payload.get("schema") == "channel_innovations":
+                record_live_tick(payload)
             await manager.broadcast(build_frame("telemetry", payload, seq))
             if payload.get("schema") == "channel_innovations":
                 await _process_telemetry_channels(payload.get("channels", {}))
@@ -447,15 +504,17 @@ async def hermes_stream(websocket: WebSocket) -> None:
     producers are torn down once the last dashboard leaves.
     """
     await manager.connect(websocket)
-    await websocket.send_json(build_frame(
-        "hermes",
-        {
-            "event": "connected",
-            "streams": ["telemetry", "cmms_alerts", "agent_consensus"],
-            "tick_s": HERMES_TICK_SECONDS,
-        },
-        seq=0,
-    ))
+    await websocket.send_json(
+        build_frame(
+            "hermes",
+            {
+                "event": "connected",
+                "streams": ["telemetry", "cmms_alerts", "agent_consensus"],
+                "tick_s": HERMES_TICK_SECONDS,
+            },
+            seq=0,
+        )
+    )
     _ensure_producers()
     try:
         # No inbound data is expected; receive() is the disconnect probe.
