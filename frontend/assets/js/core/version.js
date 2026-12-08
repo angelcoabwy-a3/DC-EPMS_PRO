@@ -13,4 +13,4 @@
  *   - index.html footer literal (fallback before JS runs)
  * ════════════════════════════════════════════════════════════════ */
 
-export const APP_VERSION = '0.21.1';
+export const APP_VERSION = '0.22.0';

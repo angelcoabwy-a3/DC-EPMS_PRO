@@ -32,7 +32,7 @@
 
 set -euo pipefail
 
-IMAGE_TAG="0.21.1"
+IMAGE_TAG="0.22.0"
 OLLAMA_IMAGE="docker.io/ollama/ollama:0.40.19"
 SECRET_NAME="dc-twin-pg-password"
 OLLAMA_VOLUME="dc-twin-ollama"

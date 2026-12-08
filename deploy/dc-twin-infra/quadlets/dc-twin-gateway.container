@@ -8,7 +8,7 @@ After=dc-twin-modbus-sim.service dc-twin-sim-engine.service
 
 [Container]
 ContainerName=dc-twin-gateway
-Image=localhost/dc-twin-gateway:0.21.1
+Image=localhost/dc-twin-gateway:0.22.0
 Network=dc-twin-net-ot.network
 ReadOnly=true
 DropCapability=all

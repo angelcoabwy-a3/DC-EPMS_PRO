@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### v0.22.0 (2026-12-08): DC-EPMS-101, K1e and O0 in one batch
+
+- Version 0.22.0 in `pyproject.toml`, `backend/__version__.py`,
+  `package.json`, `core/version.js` and `index.html`; the twin image tags
+  follow, so the workstation rebuilds the images (the `sim-engine` image
+  must carry the DC-EPMS-101 fix anyway).
+- Verified here (Linux sandbox): pytest 2463 passed, 9 skipped,
+  9 deselected, 3 pre-existing optimizer fixture errors (Linux only);
+  vitest 1103 / 68 files.
+
 ### O0 (2026-12-08): USD twin report, conventions and schema tooling
 
 - New `docs/design/USD_TWIN_O0.md` (report for approval before O1, no

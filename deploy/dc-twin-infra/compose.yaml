@@ -59,7 +59,7 @@ services:
   # -- Z-DMZ: DC-EPMS PRO backend + simulator ----------------------------
   sim-engine:
     <<: *hardening
-    image: localhost/dc-twin-sim-engine:0.21.1
+    image: localhost/dc-twin-sim-engine:0.22.0
     container_name: dc-twin-sim-engine
     environment:
       PG_HOST: dc-twin-tsdb
@@ -99,7 +99,7 @@ services:
   # -- net-ui edge: the only published port (loopback on the host) ------
   ui-3d:
     <<: *hardening
-    image: localhost/dc-twin-ui-3d:0.21.1
+    image: localhost/dc-twin-ui-3d:0.22.0
     container_name: dc-twin-ui-3d
     tmpfs:
       - /tmp
@@ -139,7 +139,7 @@ services:
   # -- Z-OT-SCADA bench: field device stand-in (SIMULATED quality) -------
   modbus-sim:
     <<: *hardening
-    image: localhost/dc-twin-modbus-sim:0.21.1
+    image: localhost/dc-twin-modbus-sim:0.22.0
     container_name: dc-twin-modbus-sim
     networks: [net-ot]
     restart: unless-stopped
@@ -147,7 +147,7 @@ services:
   # -- Z-OT-SCADA: OT bridge (D24 a, gateway-rs, no Mosquitto) -----------
   gateway:
     <<: *hardening
-    image: localhost/dc-twin-gateway:0.21.1
+    image: localhost/dc-twin-gateway:0.22.0
     container_name: dc-twin-gateway
     networks: [net-ot]
     depends_on:

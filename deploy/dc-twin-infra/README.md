@@ -16,11 +16,11 @@ applied.
 | Service | Image | Networks | Notes |
 | --- | --- | --- | --- |
 | tsdb | `timescale/timescaledb:2.31.0-pg16` | net-dmz | No published port. Capability exception for the entrypoint. |
-| sim-engine | `localhost/dc-twin-sim-engine:0.21.1` | net-ot, net-dmz, net-ai | Real backend and simulator, root Dockerfile, no RAG. |
-| ui-3d | `localhost/dc-twin-ui-3d:0.21.1` | net-dmz, net-ui | Nginx proxy, the only published port: 127.0.0.1:8080. |
+| sim-engine | `localhost/dc-twin-sim-engine:0.22.0` | net-ot, net-dmz, net-ai | Real backend and simulator, root Dockerfile, no RAG. |
+| ui-3d | `localhost/dc-twin-ui-3d:0.22.0` | net-dmz, net-ui | Nginx proxy, the only published port: 127.0.0.1:8080. |
 | ai-copilot | `ollama/ollama:0.40.19` | net-ai | Model `gemma4:e2b`, CPU. Not started in the LM Studio profile. |
-| modbus-sim | `localhost/dc-twin-modbus-sim:0.21.1` | net-ot | Bench field device, SIMULATED quality. |
-| gateway | `localhost/dc-twin-gateway:0.21.1` | net-ot | `gateway-rs`: Modbus TCP poll, proto ingest to sim-engine. |
+| modbus-sim | `localhost/dc-twin-modbus-sim:0.22.0` | net-ot | Bench field device, SIMULATED quality. |
+| gateway | `localhost/dc-twin-gateway:0.22.0` | net-ot | `gateway-rs`: Modbus TCP poll, proto ingest to sim-engine. |
 
 ## Zones and conduits
 

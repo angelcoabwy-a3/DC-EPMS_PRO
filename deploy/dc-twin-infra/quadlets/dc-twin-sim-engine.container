@@ -9,7 +9,7 @@ After=dc-twin-tsdb.service
 
 [Container]
 ContainerName=dc-twin-sim-engine
-Image=localhost/dc-twin-sim-engine:0.21.1
+Image=localhost/dc-twin-sim-engine:0.22.0
 Network=dc-twin-net-ot.network
 Network=dc-twin-net-dmz.network
 Network=dc-twin-net-ai.network

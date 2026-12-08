@@ -6,7 +6,7 @@ Description=DC-EPMS PRO twin: modbus-sim (bench field device, net-ot)
 
 [Container]
 ContainerName=dc-twin-modbus-sim
-Image=localhost/dc-twin-modbus-sim:0.21.1
+Image=localhost/dc-twin-modbus-sim:0.22.0
 Network=dc-twin-net-ot.network
 ReadOnly=true
 DropCapability=all
