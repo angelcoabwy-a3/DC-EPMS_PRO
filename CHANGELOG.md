@@ -13,6 +13,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### O0 (2026-12-08): USD twin report, conventions and schema tooling
+
+- New `docs/design/USD_TWIN_O0.md` (report for approval before O1, no
+  implementation). Sources: the DSX Blueprint repository (commit
+  `d940314`) and guide, `aif-pipeline-samples` (commit `4103896`, MIT),
+  openusd.org schema generation docs, and `usd-core` 26.11 exercised in
+  the sandbox.
+- Findings: the DSX USD content pack ships separately on NGC (not read);
+  SimReady assets use `metersPerUnit = 1`, `upAxis = "Z"`, an assembly
+  root, property and connection-point sublayers and `aif:core:` /
+  `aif:spec:` attributes; electrical time series are `Float2Array`.
+  `usd-core` 26.11 ships `usdGenSchema.py`; a codeless applied API
+  schema works once the `plugInfo.json` placeholders are resolved and
+  `PXR_PLUGINPATH_NAME` is set before import; `ComplianceChecker` and
+  `usdchecker` are gone, `pxr.UsdValidation` replaces them.
+- Proposed: `dcepms:` namespace through a codeless `DcepmsTwinAPI`,
+  `aif:` namespaces rejected on our prims, real time samples instead of
+  `Float2Array` for O2, an extended slice of 39 path A prims with their
+  simulator ids.
+- Conflicts found: USD Export runs on the legacy site model by default
+  (still holds a 480 V ATS); 52-U / 52-GM are indications of `mvtc_a`,
+  not ids; the model's chain has six elements the plan did not list; the
+  simulator has no rack-level power. Five decisions await approval.
+
 ### K1e (2026-12-08): the old Docker stack is retired
 
 - The root `docker-compose.yml` is removed. It published TimescaleDB
