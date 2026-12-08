@@ -8,7 +8,7 @@ After=dc-twin-sim-engine.service
 
 [Container]
 ContainerName=dc-twin-ui-3d
-Image=localhost/dc-twin-ui-3d:0.21.0
+Image=localhost/dc-twin-ui-3d:0.21.1
 Network=dc-twin-net-dmz.network
 Network=dc-twin-net-ui.network
 PublishPort=127.0.0.1:8080:8080

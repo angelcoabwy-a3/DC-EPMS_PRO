@@ -1,6 +1,6 @@
 # ADR-028: Digital-twin containers (K1): zones as networks, real simulator stream
 
-- Status: accepted (development stack; not yet run on the operator workstation)
+- Status: accepted; running on the operator workstation since 2026-12-08 (addendum 1)
 - Date: 2026-12-07
 - Deciders: Wilmer Y. Angel Beltran (operator: decisions D24, D25, D26),
   Claude (proposal and implementation)
@@ -98,3 +98,35 @@ containers whose networks are the zones.
   `/v1/chat/completions` with tools) and FAQ (`OLLAMA_HOST`).
 - Ollama library: `gemma4` (tools capability, e2b tag); `gemma3` shows no
   tools capability, which is why it was not chosen.
+
+## Addendum 1 (2026-12-08): first run on the workstation, K1d
+
+The first start on the G14 (Podman 6.0.2 machine on WSL2, quadlet mode)
+found three defects and one environment limit. Fixed in K1d:
+
+1. **DC-EPMS-099, environment limit:** the WSL2 Podman machine does not
+   delegate the `pids` cgroup controller to the rootless user. Every
+   container, even `/bin/true` with no options, failed with exit 126
+   (`crun: controller pids is not available`). Decision: `setup-host.sh`
+   runs one probe container and, only on that exact error, writes
+   `pids_limit = 0` to the user `containers.conf`. An existing file is
+   never edited. Hosts that delegate the controller keep the limit, so
+   the edge node of K2 is not affected.
+2. **DC-EPMS-100, defect:** the `sim-engine` tmpfs mounts were root 755
+   while the backend runs as UID 10001; it died on its log file and
+   systemd restarted it 72 times. Quadlets now mount `:U` (tested on the
+   workstation: owner `epms`, mode 755; `uid=` is rejected by this
+   Podman). Compose uses mode 1777 on the two tmpfs, and the image
+   creates the volume path as `epms` so an empty volume is copied up
+   with that owner.
+3. **DC-EPMS-098, defect:** `healthcheck.sh` printed a false `[OK]` for
+   the tsdb ports of a container that did not exist, accepted a missing
+   `ai-copilot` in the Ollama profile, and aborted when a container
+   vanished during the run. Fixed, with behaviour tests against a stub
+   `podman`; it also reports systemd restart counters.
+4. The workstation runs quadlets: the Podman machine has no compose
+   provider inside it.
+
+Measured on the workstation: before the model loaded, the stack used about 0.9 GiB of the 7.5 GiB
+the machine sees; `gemma4:e2b` is 4.6 GB on disk; the copilot answered
+through Ollama with a `query_unified_graph` tool call.

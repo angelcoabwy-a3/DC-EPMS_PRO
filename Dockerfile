@@ -138,7 +138,10 @@ COPY --chown=epms:epms frontend/ ./frontend/
 COPY --chown=epms:epms data/ ./data/
 COPY --chown=epms:epms pyproject.toml ./
 
-RUN mkdir -p /app/data /app/logs && \
+# K1 (DC-EPMS-100): the writable paths exist in the image and belong to
+# epms, so an empty named volume mounted on them is copied up with that
+# owner (compose path); quadlets also mount them with ":U".
+RUN mkdir -p /app/data /app/logs /app/data/agent_state /app/data/tech_assist_uploads && \
     chown -R epms:epms /app
 
 USER epms

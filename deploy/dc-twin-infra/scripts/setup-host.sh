@@ -18,13 +18,28 @@
 # ("podman machine ssh", the repo is under /mnt/c/...), or on any Linux
 # host with rootless Podman. The Ollama model pull is the only step that
 # needs internet; net-ai itself has no route out.
+#
+# On the G14 use --mode quadlet: the Podman machine has no compose
+# provider inside it (K1 bring-up, 2026-12-08).
+#
+# cgroups probe (DC-EPMS-099): a rootless Podman machine on WSL2 does not
+# delegate the "pids" cgroup controller, and every container then fails
+# with exit 126 because Podman sets a default pids limit. The script runs
+# one probe container; only when it fails with that exact error does it
+# write "pids_limit = 0" to the user containers.conf. An existing
+# containers.conf without that line is never edited: the script stops
+# and says what to add. Hosts that delegate the controller keep the limit.
 
 set -euo pipefail
 
-IMAGE_TAG="0.21.0"
+IMAGE_TAG="0.21.1"
 OLLAMA_IMAGE="docker.io/ollama/ollama:0.40.19"
 SECRET_NAME="dc-twin-pg-password"
 OLLAMA_VOLUME="dc-twin-ollama"
+PROBE_IMAGE="localhost/dc-twin-modbus-sim:$IMAGE_TAG"
+# The backticks are part of the crun message, not a command substitution.
+# shellcheck disable=SC2016
+PIDS_ERROR='controller `pids` is not available'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INFRA_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -38,7 +53,7 @@ SKIP_MODEL=0
 DRY_RUN=0
 
 usage() {
-    sed -n '2,20p' "$0"
+    sed -n '2,22p' "$0"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -139,6 +154,73 @@ build_images() {
         -t "localhost/dc-twin-modbus-sim:$IMAGE_TAG" "$REPO_ROOT"
 }
 
+containers_conf() {
+    printf '%s/containers/containers.conf' "${XDG_CONFIG_HOME:-$HOME/.config}"
+}
+
+probe_runtime() {
+    # Prints the probe's stderr; returns its exit code.
+    { podman run --rm --entrypoint /bin/true "$PROBE_IMAGE" >/dev/null; } 2>&1
+}
+
+ensure_cgroups() {
+    step "cgroups probe (DC-EPMS-099)"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '+ podman run --rm --entrypoint /bin/true %s (probe)\n' "$PROBE_IMAGE"
+        printf '+ only if it fails with "%s": write pids_limit = 0 to %s\n' "$PIDS_ERROR" "$(containers_conf)"
+        return
+    fi
+    if ! podman image exists "$PROBE_IMAGE" 2>/dev/null; then
+        printf '[WARN] %s not built yet; cgroups probe skipped\n' "$PROBE_IMAGE"
+        return
+    fi
+    local err conf
+    conf="$(containers_conf)"
+    if err="$(probe_runtime)"; then
+        if [ -f "$conf" ] && grep -Eq '^[[:space:]]*pids_limit[[:space:]]*=[[:space:]]*0[[:space:]]*$' "$conf"; then
+            printf '[OK] containers start (pids_limit = 0 already set in %s)\n' "$conf"
+        else
+            printf '[OK] containers start with the default pids limit\n'
+        fi
+        return
+    fi
+    case "$err" in
+        *"$PIDS_ERROR"*) ;;
+        *)
+            printf '[FAIL] probe container failed:\n%s\n' "$err" >&2
+            exit 1
+            ;;
+    esac
+    if [ -f "$conf" ]; then
+        if grep -Eq '^[[:space:]]*pids_limit[[:space:]]*=[[:space:]]*0[[:space:]]*$' "$conf"; then
+            printf '[FAIL] %s already sets pids_limit = 0 but the probe still fails:\n%s\n' "$conf" "$err" >&2
+        else
+            printf '[FAIL] the pids cgroup controller is not delegated (WSL2 Podman machine).\n' >&2
+            printf '       %s exists, so it is not edited automatically.\n' "$conf" >&2
+            printf '       Add these two lines under [containers] (or merge with that section) and rerun:\n' >&2
+            printf '         [containers]\n         pids_limit = 0\n' >&2
+        fi
+        exit 1
+    fi
+    mkdir -p "$(dirname "$conf")"
+    {
+        printf '# Written by DC-EPMS PRO setup-host.sh (DC-EPMS-099).\n'
+        printf '# This host does not delegate the pids cgroup controller to the\n'
+        printf '# rootless user (Podman machine on WSL2), so the default pids limit\n'
+        printf '# makes every container fail with exit 126. Remove this file on a\n'
+        printf '# host that delegates the controller.\n'
+        printf '[containers]\n'
+        printf 'pids_limit = 0\n'
+    } >"$conf"
+    printf '[WARN] wrote %s (pids_limit = 0): pids cgroup controller not delegated here\n' "$conf"
+    if err="$(probe_runtime)"; then
+        printf '[OK] probe container starts with pids_limit = 0\n'
+    else
+        printf '[FAIL] probe still fails after pids_limit = 0:\n%s\n' "$err" >&2
+        exit 1
+    fi
+}
+
 ensure_secret() {
     step "database password"
     if [ "$MODE" = "compose" ]; then
@@ -236,7 +318,10 @@ next_steps() {
             printf 'cd %s && podman compose up -d\n' "$INFRA_DIR"
         fi
     else
-        printf 'systemctl --user start dc-twin-ui-3d.service dc-twin-gateway.service'
+        # restart (not start) so a rerun applies changed quadlets to a
+        # running stack; reset-failed clears systemd's start-rate limit.
+        printf 'systemctl --user reset-failed\n'
+        printf 'systemctl --user restart dc-twin-tsdb.service dc-twin-sim-engine.service dc-twin-modbus-sim.service dc-twin-ui-3d.service dc-twin-gateway.service'
         if [ "$AI" = "ollama" ]; then
             printf ' dc-twin-ai-copilot.service'
         fi
@@ -256,6 +341,7 @@ fi
 if [ "$SKIP_BUILD" -eq 0 ]; then
     build_images
 fi
+ensure_cgroups
 ensure_secret
 if [ "$AI" = "ollama" ] && [ "$SKIP_MODEL" -eq 0 ]; then
     pull_model

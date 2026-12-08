@@ -13,6 +13,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### K1d (2026-12-08): first run on the workstation, bring-up fixes; v0.21.1
+
+Base `ec80b3d` (v0.21.0). ADR-028 addendum 1. The first start on the
+G14 (Podman 6.0.2 machine `dc-twin` on WSL2, quadlet mode) failed; the
+stack was brought up with manual equivalents of these fixes and then ran
+healthy: six containers, OT bridge shipping 4 samples per second,
+PostgreSQL up, Ollama `gemma4:e2b` up, copilot answering through a tool
+call, app reachable from the Windows browser.
+
+- **DC-EPMS-099 RESOLVED (HIGH, environment)**: on the WSL2 Podman
+  machine every container, even `/bin/true` with no options, exited 126
+  with `crun: controller pids is not available`: the `pids` cgroup
+  controller is not delegated to the rootless user and Podman sets a
+  default pids limit. `--pids-limit 0` works, `-1` does not.
+  `setup-host.sh` now runs a probe container and, only on that exact
+  error, writes `pids_limit = 0` to the user `containers.conf`; an
+  existing file is never edited (the script stops with instructions);
+  any other probe error stops the setup. Hosts that delegate the
+  controller keep the limit.
+- **DC-EPMS-100 RESOLVED (HIGH, defect from K1a)**: the `sim-engine`
+  tmpfs mounts (`/app/logs`, `/app/data/tech_assist_uploads`) were root
+  755 while the backend runs as UID 10001; it died with
+  `PermissionError: /app/logs/epms_pro.log` and systemd restarted it 72
+  times, dragging `ui-3d` and `gateway` with it. The volume
+  `dc-twin-agent-state` had the same latent problem. Quadlets now mount
+  `:U` (tested on the workstation; `uid=` is rejected by this Podman);
+  compose uses mode 1777 on the two tmpfs; the image creates
+  `/app/data/agent_state` and `/app/data/tech_assist_uploads` as `epms`.
+  Escaped in K1a because the smoke test ran the backend as a process,
+  not in a container. New test: every writable mount of `sim-engine`
+  declares an owner.
+- **DC-EPMS-098 RESOLVED (MEDIUM, defect from K1a)**: `healthcheck.sh`
+  printed a false `[OK] tsdb publishes no ports` while `dc-twin-tsdb` did
+  not exist, reported a missing `ai-copilot` as a warning in the Ollama
+  profile, and aborted under `set -e` with `no such object` when a
+  crash-looping container vanished mid-run. Fixed; Podman's tmpfs
+  warnings are silenced; systemd restart counters are reported. New
+  behaviour tests run both scripts against a stub `podman`.
+- **Workstation path**: the Podman machine has no compose provider
+  inside it, so the README and `setup-host.sh` recommend
+  `--mode quadlet` there. The printed next steps are now `reset-failed`
+  then `restart` of every unit, so a rerun applies changed quadlets.
+- **Found, not fixed (open)**:
+  - **DC-EPMS-101 (HIGH)**: the copilot tool `query_unified_graph`
+    returned `ups_a` "UPS Bank A (8 x Trinergy 2500)" with load 300.0 kW
+    and efficiency 0.96 (source tag "v5.2 topology endpoint +
+    bms_connector"). The design model gives 16.76 MW of Phase 1 IT load,
+    about 8.4 MW per path in normal 2N, and the closed Trinergy design
+    says 0.97. Not yet traced in the code; needs its own lot.
+  - **DC-EPMS-102 (LOW)**: the copilot chat shows Markdown tables as raw
+    pipes.
+- **Version 0.21.1**; local image tags follow it, so the images are
+  rebuilt (cached layers make it short).
+- **Verified here (Linux sandbox)**: pytest 2450 passed, 9 skipped,
+  9 deselected, 3 pre-existing optimizer fixture errors (Linux only);
+  vitest 1103 / 68 files; quadlet dry run on both profiles with the
+  `:U` mounts; shellcheck clean. The scripted cgroups probe and the
+  `:U` mounts on a real WSL2 machine are confirmed when K1d is applied
+  on the workstation.
+
 ### K1a + K1b (2026-12-07): digital-twin containers and the 500 ms twin stream; v0.21.0
 
 Base `98093ab`. Decisions D24 (a), D25 (a), D26 (a); ADR-028.

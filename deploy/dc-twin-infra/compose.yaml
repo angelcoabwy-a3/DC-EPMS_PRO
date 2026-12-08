@@ -59,7 +59,7 @@ services:
   # -- Z-DMZ: DC-EPMS PRO backend + simulator ----------------------------
   sim-engine:
     <<: *hardening
-    image: localhost/dc-twin-sim-engine:0.21.0
+    image: localhost/dc-twin-sim-engine:0.21.1
     container_name: dc-twin-sim-engine
     environment:
       PG_HOST: dc-twin-tsdb
@@ -71,12 +71,18 @@ services:
       DC_EPMS_USE_SIMULATOR: "1"
       FAISS_NO_AVX2: "1"
     secrets: [pg_password]
+    # DC-EPMS-100: sim-engine runs as UID 10001. A plain tmpfs is root 755
+    # and the backend died on its log file. Compose has no portable owner
+    # option for tmpfs, so these two use mode 1777 (one user inside the
+    # container). The quadlets use ":U" instead (owner epms, mode 755),
+    # tested on the workstation. The volume path exists in the image as
+    # epms, so an empty volume is copied up with that owner.
     volumes:
       - dc-twin-agent-state:/app/data/agent_state
     tmpfs:
       - /tmp
-      - /app/logs
-      - /app/data/tech_assist_uploads
+      - /app/logs:mode=1777
+      - /app/data/tech_assist_uploads:mode=1777
     networks: [net-ot, net-dmz, net-ai]
     depends_on:
       tsdb:
@@ -93,7 +99,7 @@ services:
   # -- net-ui edge: the only published port (loopback on the host) ------
   ui-3d:
     <<: *hardening
-    image: localhost/dc-twin-ui-3d:0.21.0
+    image: localhost/dc-twin-ui-3d:0.21.1
     container_name: dc-twin-ui-3d
     tmpfs:
       - /tmp
@@ -133,7 +139,7 @@ services:
   # -- Z-OT-SCADA bench: field device stand-in (SIMULATED quality) -------
   modbus-sim:
     <<: *hardening
-    image: localhost/dc-twin-modbus-sim:0.21.0
+    image: localhost/dc-twin-modbus-sim:0.21.1
     container_name: dc-twin-modbus-sim
     networks: [net-ot]
     restart: unless-stopped
@@ -141,7 +147,7 @@ services:
   # -- Z-OT-SCADA: OT bridge (D24 a, gateway-rs, no Mosquitto) -----------
   gateway:
     <<: *hardening
-    image: localhost/dc-twin-gateway:0.21.0
+    image: localhost/dc-twin-gateway:0.21.1
     container_name: dc-twin-gateway
     networks: [net-ot]
     depends_on:

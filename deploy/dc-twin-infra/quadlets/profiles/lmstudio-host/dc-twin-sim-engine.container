@@ -12,7 +12,7 @@ After=dc-twin-tsdb.service
 
 [Container]
 ContainerName=dc-twin-sim-engine
-Image=localhost/dc-twin-sim-engine:0.21.0
+Image=localhost/dc-twin-sim-engine:0.21.1
 Network=dc-twin-net-ot.network
 Network=dc-twin-net-dmz.network
 Network=dc-twin-net-ai.network
@@ -29,10 +29,11 @@ Environment=LM_STUDIO_URL=http://host.containers.internal:1234
 Environment=DC_EPMS_USE_SIMULATOR=1
 Environment=FAISS_NO_AVX2=1
 Secret=dc-twin-pg-password,type=mount,target=pg_password
-Volume=dc-twin-agent-state.volume:/app/data/agent_state
+Volume=dc-twin-agent-state.volume:/app/data/agent_state:U
 Tmpfs=/tmp
-Tmpfs=/app/logs
-Tmpfs=/app/data/tech_assist_uploads
+# DC-EPMS-100: ":U" gives the mount to the container user (epms, 10001).
+Tmpfs=/app/logs:U
+Tmpfs=/app/data/tech_assist_uploads:U
 HealthCmd=curl --fail --silent --max-time 4 http://127.0.0.1:8080/api/v1/health
 HealthInterval=15s
 HealthTimeout=5s

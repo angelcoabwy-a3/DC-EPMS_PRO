@@ -14,6 +14,12 @@
 # cannot always list Docker containers. It therefore probes the port:
 # if 8080 answers but not with the ui-3d liveness reply, something else
 # owns it.
+#
+# DC-EPMS-098 (K1 bring-up 2026-12-08): a container that disappears in the
+# middle of the run (crash loop) is a [FAIL], never an abort; checks that
+# need a container report [FAIL] when it is missing instead of a false
+# [OK]; a missing ai-copilot is a [FAIL] unless the lmstudio-host profile
+# is installed; systemd restart counters expose crash loops.
 
 set -euo pipefail
 
@@ -52,6 +58,20 @@ done
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# podman inspect, quiet: Podman warns on stderr about tmpfs mounts, and a
+# container can vanish between two calls. Prints "missing" in that case.
+inspect() {
+    podman inspect --format "$1" "$2" 2>/dev/null || printf 'missing'
+}
+
+exists() {
+    podman container exists "$1" 2>/dev/null
+}
+
+lmstudio_profile() {
+    podman network exists dc-twin-net-host-llm 2>/dev/null
+}
+
 http_body() {
     # Prints the body, or nothing when the port does not answer.
     curl --silent --max-time 4 "$1" 2>/dev/null || true
@@ -74,8 +94,8 @@ check_ports() {
         warn "docker CLI not visible here; probing port 8080 instead"
     fi
     local ui_running=0
-    if have podman && podman container exists dc-twin-ui-3d 2>/dev/null; then
-        if [ "$(podman inspect --format '{{.State.Running}}' dc-twin-ui-3d 2>/dev/null || true)" = "true" ]; then
+    if have podman && exists dc-twin-ui-3d; then
+        if [ "$(inspect '{{.State.Running}}' dc-twin-ui-3d)" = "true" ]; then
             ui_running=1
         fi
     fi
@@ -97,17 +117,19 @@ check_ports() {
 check_containers() {
     local name state health
     for name in "${CONTAINERS[@]}"; do
-        if ! podman container exists "$name" 2>/dev/null; then
-            if [ "$name" = "dc-twin-ai-copilot" ]; then
-                warn "$name not present (expected with the lmstudio-host profile)"
+        if ! exists "$name"; then
+            if [ "$name" = "dc-twin-ai-copilot" ] && lmstudio_profile; then
+                warn "$name not present (lmstudio-host profile installed)"
             else
                 fail "$name does not exist"
             fi
             continue
         fi
-        state="$(podman inspect --format '{{.State.Status}}' "$name")"
-        health="$(podman inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name")"
-        if [ "$state" != "running" ]; then
+        state="$(inspect '{{.State.Status}}' "$name")"
+        health="$(inspect '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name")"
+        if [ "$state" = "missing" ] || [ "$health" = "missing" ]; then
+            fail "$name disappeared during the check (crash loop?)"
+        elif [ "$state" != "running" ]; then
             fail "$name is $state"
         elif [ "$health" = "healthy" ] || [ "$health" = "none" ]; then
             ok "$name running (health: $health)"
@@ -122,13 +144,28 @@ check_containers() {
 check_hardening() {
     local name ro
     for name in "${CONTAINERS[@]}"; do
-        podman container exists "$name" 2>/dev/null || continue
-        ro="$(podman inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$name")"
+        exists "$name" || continue
+        ro="$(inspect '{{.HostConfig.ReadonlyRootfs}}' "$name")"
         if [ "$ro" = "true" ]; then
             ok "$name root file system is read-only"
+        elif [ "$ro" = "missing" ]; then
+            fail "$name disappeared during the check (crash loop?)"
         else
             fail "$name root file system is writable"
         fi
+    done
+}
+
+check_restarts() {
+    have systemctl || return 0
+    local name count
+    for name in "${CONTAINERS[@]}"; do
+        count="$(systemctl --user show "$name.service" -p NRestarts --value 2>/dev/null || true)"
+        case "$count" in
+            '' | 0) ;;
+            *[!0-9]*) ;;
+            *) warn "$name.service restarted $count time(s); check: journalctl --user -u $name.service" ;;
+        esac
     done
 }
 
@@ -147,6 +184,10 @@ check_networks() {
         fi
     done
     local ports
+    if ! exists dc-twin-tsdb; then
+        fail "tsdb port check skipped: dc-twin-tsdb does not exist"
+        return
+    fi
     ports="$(podman port dc-twin-tsdb 2>/dev/null || true)"
     if [ -z "$ports" ]; then
         ok "tsdb publishes no ports"
@@ -186,6 +227,7 @@ if [ "$PREFLIGHT" -eq 0 ]; then
         exit 1
     fi
     check_containers
+    check_restarts
     check_hardening
     check_networks
     check_http

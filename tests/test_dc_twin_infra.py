@@ -99,6 +99,11 @@ def _quadlet_networks(unit: dict) -> set[str]:
     return out
 
 
+def _mount_path(entry: str) -> str:
+    """'/app/logs:mode=1777' or '/app/logs:U' -> '/app/logs'."""
+    return entry.split(":", 1)[0]
+
+
 def _quadlet_for(service: str, profile_dir: Path | None = None) -> dict:
     name = f"dc-twin-{service}.container"
     path = (
@@ -215,8 +220,33 @@ class TestHardening:
 
     def test_writable_paths_are_declared(self, compose):
         sim = compose["services"]["sim-engine"]
-        assert {"/tmp", "/app/logs", "/app/data/tech_assist_uploads"} <= set(sim["tmpfs"])
+        assert {"/tmp", "/app/logs", "/app/data/tech_assist_uploads"} <= {
+            _mount_path(t) for t in sim["tmpfs"]
+        }
         assert "dc-twin-agent-state:/app/data/agent_state" in sim["volumes"]
+
+    def test_non_root_writable_mounts_have_an_owner(self, compose):
+        """DC-EPMS-100: sim-engine runs as UID 10001; a bare tmpfs is root 755."""
+        sim = compose["services"]["sim-engine"]
+        for entry in sim["tmpfs"]:
+            if _mount_path(entry) != "/tmp":
+                assert entry.endswith(":mode=1777"), entry
+        for unit in (_quadlet_for("sim-engine"), _quadlet_for("sim-engine", LMSTUDIO_PROFILE)):
+            c = unit["Container"]
+            for entry in c["Tmpfs"]:
+                if entry != "/tmp":
+                    assert entry.endswith(":U"), entry
+            for entry in c["Volume"]:
+                assert entry.endswith(":U"), entry
+
+    def test_image_creates_the_writable_paths_for_epms(self):
+        df = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        line = next(
+            ln for ln in df.splitlines() if ln.startswith("RUN mkdir -p /app/data /app/logs")
+        )
+        for path in ("/app/data/agent_state", "/app/data/tech_assist_uploads"):
+            assert path in line
+        assert "chown -R epms:epms /app" in df
 
     def test_sim_engine_has_no_rag(self):
         setup = (INFRA / "scripts" / "setup-host.sh").read_text(encoding="utf-8")
@@ -296,12 +326,14 @@ class TestQuadletParity:
             assert _one(unit, "Container", "NoNewPrivileges") == "true", name
             caps = set(" ".join(c.get("AddCapability", [])).split())
             assert caps == set(svc.get("cap_add", [])), name
-            assert set(c.get("Tmpfs", [])) == set(svc.get("tmpfs", [])), name
+            assert {_mount_path(t) for t in c.get("Tmpfs", [])} == {
+                _mount_path(t) for t in svc.get("tmpfs", [])
+            }, name
             ports = c.get("PublishPort", [])
             assert ports == svc.get("ports", []), name
             env = dict(e.split("=", 1) for e in c.get("Environment", []))
             assert env == {k: str(v) for k, v in svc.get("environment", {}).items()}, name
-            vols = {v.replace(".volume:", ":") for v in c.get("Volume", [])}
+            vols = {v.replace(".volume:", ":").removesuffix(":U") for v in c.get("Volume", [])}
             assert vols == set(svc.get("volumes", [])), name
             if svc.get("secrets"):
                 assert c["Secret"] == ["dc-twin-pg-password,type=mount,target=pg_password"]
@@ -472,6 +504,9 @@ class TestBuildFiles:
         assert "ollama pull gemma4:e2b" in out
         assert "podman secret create dc-twin-pg-password" in out
         assert "systemctl --user daemon-reload" in out
+        assert "cgroups probe (DC-EPMS-099)" in out
+        assert "systemctl --user reset-failed" in out
+        assert "systemctl --user restart dc-twin-tsdb.service dc-twin-sim-engine.service" in out
 
     def test_image_tag_in_setup_matches_version(self):
         setup = (INFRA / "scripts" / "setup-host.sh").read_text(encoding="utf-8")
@@ -485,3 +520,185 @@ class TestBuildFiles:
                 text = path.read_text(encoding="utf-8")
                 bad = {ch for ch in text if ord(ch) > 127}
                 assert not bad, f"{path.relative_to(ROOT)}: {sorted(bad)}"
+
+
+# ── behaviour of the scripts against a stub podman (K1d) ────────────────
+STUB_PODMAN = r"""#!/usr/bin/env bash
+# Stub podman for tests. State comes from environment variables.
+#   STUB_MISSING   space separated container names that do not exist
+#   STUB_VANISH    container that exists but fails every inspect
+#   STUB_NETS      space separated network names that exist
+#   STUB_PIDS      "fail" makes the probe fail with the crun pids error
+#                  unless $XDG_CONFIG_HOME/containers/containers.conf exists
+#   STUB_PROBE_ERR other probe error text (probe fails with it)
+in_list() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
+case "$1" in
+  container)
+    [ "$2" = exists ] || exit 0
+    in_list "$3" "${STUB_MISSING:-}" && exit 1
+    exit 0 ;;
+  inspect)
+    name="${*: -1}"
+    [ "$name" = "${STUB_VANISH:-}" ] && { echo 'Error: no such object' >&2; exit 125; }
+    case "$3" in
+      *ReadonlyRootfs*) echo true ;;
+      *Health*) echo healthy ;;
+      *Running*) echo true ;;
+      *) echo running ;;
+    esac ;;
+  network)
+    if [ "$2" = exists ]; then in_list "$3" "${STUB_NETS:-}" && exit 0; exit 1; fi
+    echo true ;;
+  port) exit 0 ;;
+  info) echo true ;;
+  image) exit 0 ;;
+  secret) exit 0 ;;
+  run)
+    if [ -n "${STUB_PROBE_ERR:-}" ]; then echo "$STUB_PROBE_ERR" >&2; exit 126; fi
+    if [ "${STUB_PIDS:-}" = fail ] && [ ! -f "$XDG_CONFIG_HOME/containers/containers.conf" ]; then
+      echo 'Error: OCI runtime error: crun: controller `pids` is not available under /sys/fs/cgroup/x' >&2
+      exit 126
+    fi
+    exit 0 ;;
+esac
+exit 0
+"""
+
+STUB_SYSTEMCTL = """#!/usr/bin/env bash
+case "$*" in *NRestarts*) echo "${STUB_RESTARTS:-0}" ;; esac
+exit 0
+"""
+
+
+@pytest.fixture
+def stub_env(tmp_path):
+    if sys.platform == "win32" or shutil.which("bash") is None:
+        pytest.skip("script behaviour tests need a POSIX shell")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in (("podman", STUB_PODMAN), ("systemctl", STUB_SYSTEMCTL)):
+        f = bindir / name
+        f.write_text(body, encoding="utf-8", newline="\n")
+        f.chmod(0o755)
+    home = tmp_path / "home"
+    (home / ".config").mkdir(parents=True)
+    env = {
+        "PATH": f"{bindir}:/usr/bin:/bin",
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        # A port nothing listens on: the HTTP probes answer "nothing".
+        "DC_TWIN_UI_URL": "http://127.0.0.1:9",
+        "STUB_NETS": "dc-twin-net-ot dc-twin-net-dmz dc-twin-net-ai",
+    }
+    return env
+
+
+def _run(script: str, env: dict, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", str(INFRA / "scripts" / script), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+
+class TestHealthcheckBehaviour:
+    def test_missing_tsdb_is_never_an_ok(self, stub_env):
+        res = _run("healthcheck.sh", {**stub_env, "STUB_MISSING": "dc-twin-tsdb"})
+        assert res.returncode == 1
+        assert "[OK]   tsdb publishes no ports" not in res.stdout
+        assert "[FAIL] tsdb port check skipped: dc-twin-tsdb does not exist" in res.stdout
+
+    def test_missing_ai_copilot_fails_in_the_ollama_profile(self, stub_env):
+        res = _run("healthcheck.sh", {**stub_env, "STUB_MISSING": "dc-twin-ai-copilot"})
+        assert "[FAIL] dc-twin-ai-copilot does not exist" in res.stdout
+
+    def test_missing_ai_copilot_warns_in_the_lmstudio_profile(self, stub_env):
+        env = {
+            **stub_env,
+            "STUB_MISSING": "dc-twin-ai-copilot",
+            "STUB_NETS": stub_env["STUB_NETS"] + " dc-twin-net-host-llm",
+        }
+        res = _run("healthcheck.sh", env)
+        assert (
+            "[WARN] dc-twin-ai-copilot not present (lmstudio-host profile installed)" in res.stdout
+        )
+
+    def test_vanishing_container_is_a_fail_not_an_abort(self, stub_env):
+        res = _run("healthcheck.sh", {**stub_env, "STUB_VANISH": "dc-twin-ui-3d"})
+        assert "[FAIL] dc-twin-ui-3d disappeared during the check (crash loop?)" in res.stdout
+        assert "check(s) failed" in res.stdout, "the run must reach its summary"
+        assert "no such object" not in res.stdout + res.stderr
+
+    def test_restart_counter_is_reported(self, stub_env):
+        res = _run("healthcheck.sh", {**stub_env, "STUB_RESTARTS": "72"})
+        assert "[WARN] dc-twin-sim-engine.service restarted 72 time(s)" in res.stdout
+
+
+class TestSetupCgroupsProbe:
+    ARGS = ("--mode", "quadlet", "--skip-build", "--skip-model")
+
+    @pytest.fixture(autouse=True)
+    def _fresh_host(self, stub_env):
+        # First install: no twin container exists yet, so the port
+        # preflight sees a free 8080.
+        stub_env["STUB_MISSING"] = "dc-twin-ui-3d"
+
+    def _conf(self, env: dict) -> Path:
+        return Path(env["XDG_CONFIG_HOME"]) / "containers" / "containers.conf"
+
+    def test_delegating_host_keeps_the_pids_limit(self, stub_env):
+        res = _run("setup-host.sh", stub_env, *self.ARGS)
+        assert res.returncode == 0, res.stderr
+        assert "[OK] containers start with the default pids limit" in res.stdout
+        assert not self._conf(stub_env).exists()
+
+    def test_wsl_host_gets_pids_limit_zero(self, stub_env):
+        env = {**stub_env, "STUB_PIDS": "fail"}
+        res = _run("setup-host.sh", env, *self.ARGS)
+        assert res.returncode == 0, res.stderr
+        text = self._conf(env).read_text(encoding="utf-8")
+        assert "[containers]\npids_limit = 0\n" in text
+        assert "DC-EPMS-099" in text
+        assert "[OK] probe container starts with pids_limit = 0" in res.stdout
+
+    def test_rerun_reports_the_existing_setting(self, stub_env):
+        env = {**stub_env, "STUB_PIDS": "fail"}
+        assert _run("setup-host.sh", env, *self.ARGS).returncode == 0
+        res = _run("setup-host.sh", env, *self.ARGS)
+        assert res.returncode == 0, res.stderr
+        assert "[OK] containers start (pids_limit = 0 already set in" in res.stdout
+
+    def test_existing_containers_conf_is_not_edited(self, stub_env):
+        env = {**stub_env, "STUB_PIDS": "fail"}
+        conf = self._conf(env)
+        conf.parent.mkdir(parents=True)
+        conf.write_text('[engine]\nevents_logger = "file"\n', encoding="utf-8")
+        # The stub probe passes once the file exists, so force the pids error.
+        env["STUB_PROBE_ERR"] = (
+            "Error: OCI runtime error: crun: controller `pids` is not available under x"
+        )
+        res = _run("setup-host.sh", env, *self.ARGS)
+        assert res.returncode == 1
+        assert conf.read_text(encoding="utf-8") == '[engine]\nevents_logger = "file"\n'
+        assert "is not edited automatically" in res.stderr
+
+    def test_other_probe_errors_stop_the_setup(self, stub_env):
+        env = {**stub_env, "STUB_PROBE_ERR": "Error: something else broke"}
+        res = _run("setup-host.sh", env, *self.ARGS)
+        assert res.returncode == 1
+        assert "probe container failed" in res.stderr
+        assert not self._conf(env).exists()
+
+    def test_quadlets_install_the_owner_fix(self, stub_env):
+        res = _run("setup-host.sh", stub_env, *self.ARGS)
+        assert res.returncode == 0, res.stderr
+        dest = (
+            Path(stub_env["XDG_CONFIG_HOME"])
+            / "containers"
+            / "systemd"
+            / "dc-twin-sim-engine.container"
+        )
+        assert "Tmpfs=/app/logs:U" in dest.read_text(encoding="utf-8")
