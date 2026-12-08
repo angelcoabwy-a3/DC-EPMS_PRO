@@ -94,10 +94,11 @@ _load_env()
 # [FIX 1 / F3-6] PG_DSN -- env-sourced credentials.
 #   Every field is read from the environment first (config/.env is
 #   loaded by _load_env() above; gitignored, local-only). The
-#   fallbacks are the *dev-only* values provisioned by
-#   docker-compose.yml: they let the local loop boot healthy with NO
-#   manual .env and carry no production secret (the password literally
-#   self-documents as "change_me"). This also eradicates the stale
+#   fallbacks are the *dev-only* values of the retired root
+#   docker-compose.yml (K1e, 2026-12-08; the twin stack in
+#   deploy/dc-twin-infra passes PG_PASSWORD_FILE instead). They carry no
+#   production secret (the password literally self-documents as
+#   "change_me"). This also eradicates the stale
 #   hardcoded fallbacks ("postgres" / "epms" / "epms2026") that were
 #   the root cause of DC-EPMS-DB-001 -- they pointed at a role + DB
 #   that never existed, so a missing .env booted silent-degraded.

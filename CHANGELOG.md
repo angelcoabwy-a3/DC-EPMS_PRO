@@ -13,6 +13,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### K1e (2026-12-08): the old Docker stack is retired
+
+- The root `docker-compose.yml` is removed. It published TimescaleDB
+  (`latest-pg16`, an unpinned tag) on 5432 and the backend on 8080 over
+  non-internal networks, outside the IEC 62443 zone model that the twin
+  (ADR-028) enforces. ADR-028 addendum 2.
+- `scripts/start.ps1` no longer starts or creates `epms-db` (it still
+  created it with `timescaledb:latest-pg16` and a stale password); the
+  native loop runs in no-database mode (DC-EPMS-071), the full stack is
+  the twin. `scripts/preflight_demo.ps1` is marked historical (locked to
+  v0.16.0 and to `epms-db`).
+- `CLAUDE.md`: runtime, tooling and next-step sections point to the twin;
+  three lines that told agents to commit with `--no-verify`
+  contradicted the project instructions (section 9) and now say the
+  opposite. `README.md` and the twin README follow; `.pre-commit-config`
+  drops the compose patterns.
+- The containers on the workstation are retired by an operator script
+  delivered with this lot (`retire_docker_stack.ps1`, not in the repo):
+  `pg_dump` of `dcepms` first (stops if the dump is empty), then stop
+  and remove `epms-backend` and `epms-db`; volumes kept unless
+  `-RemoveVolumes`.
+- New tests: `tests/test_k1e_docker_retired.py` (5).
+
 ### DC-EPMS-101 (2026-12-08): copilot and topology UPS values from the plant model
 
 - **DC-EPMS-101 RESOLVED (HIGH)**: root cause traced. The physics

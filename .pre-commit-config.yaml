@@ -80,14 +80,10 @@ repos:
         args: [--fix=lf]
       - id: check-yaml
         args: [--unsafe]
-        exclude: |
-          (?x)^(
-            \.github/.*|
-            docker-compose\.ya?ml
-          )$
+        exclude: ^\.github/
       - id: check-yaml
-        name: check-yaml (strict for github/docker)
-        files: ^(\.github/|docker-compose\.ya?ml$)
+        name: check-yaml (strict for github)
+        files: ^\.github/
       - id: check-toml
       - id: check-json
       - id: check-added-large-files

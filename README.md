@@ -169,7 +169,7 @@ DC-EPMS_PRO/
     migrate_from_legacy.py
   tests/
     test_smoke.py        8 pytest validations (all pass)
-  docker-compose.yml     PostgreSQL + backend
+  deploy/dc-twin-infra/  Podman twin stack: TimescaleDB, backend, Nginx, Ollama, OT bridge (ADR-028)
   Dockerfile             Production container
   requirements-minimal.txt    UI only (60 MB)
   requirements-full.txt       Full stack (800 MB)

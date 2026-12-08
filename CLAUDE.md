@@ -479,9 +479,13 @@ Perf baseline (AMD Ryzen + Win11):
   Hot compute() / 238 channels: 5.11 ms / window
   Per-step Kalman             : 4.3 µs
 
-Runtime:
-  backend  = `python backend\main.py` on :8080 (native, NOT docker)
-  epms-db  = TimescaleDB pg16, DB `dcepms`, user `epms` (Docker container)
+Runtime (since 2026-12-08, K1e):
+  full stack = Podman twin in deploy/dc-twin-infra (quadlets inside the
+               Podman machine dc-twin; TimescaleDB, backend, Nginx on
+               127.0.0.1:8080, Ollama, OT bridge). See its README.
+  native     = `python backend\main.py` on :8080 for quick work; runs in
+               no-database mode (DC-EPMS-071). The old Docker containers
+               epms-db / epms-backend are retired.
 
 V9 scope = feature-complete. Live backlog = docs/ROADMAP-V11.md (locked 2026-05-10).
 ```
@@ -590,16 +594,15 @@ Delivered headline tracks: Sprint 5 telemetry+Kalman, Sprint 5.5b PUE physics, S
 - **Hardware**: ASUS Zephyrus G14, AMD Ryzen, RTX 3060 6GB, CUDA 13.2, Windows 11 + WSL2 + Docker Desktop.
 - **Python**: 3.12.10, venv at `C:\dev\DC-EPMS_PRO\.venv`. Activate: `.\.venv\Scripts\Activate.ps1`.
 - **LM Studio**: gemma-4-e2b-it on `127.0.0.1:1234`.
-- **TimescaleDB**: Docker container `epms-db` on port 5432, DB `dcepms`, user `epms`, pwd `epms_dev_only_change_me`. Backend reads PG creds from `config/.env` — MUST be set or it falls back to non-existent defaults (DC-EPMS-DB-001 lesson).
-- **FastAPI backend**: port 8080, launched native via `python backend\main.py`. `scripts/start.ps1` bootstraps venv + DB + backend.
+- **TimescaleDB**: inside the Podman twin (`dc-twin-tsdb`, internal network, no published port). The old Docker container `epms-db` was retired in K1e (2026-12-08); the native backend runs in no-database mode.
+- **FastAPI backend**: the twin's `sim-engine` behind Nginx on 127.0.0.1:8080, or native via `python backend\main.py` (no database). Never both at once: same port. `scripts/start.ps1` bootstraps venv + native backend.
 - **Claude Desktop**: MCP server `dc-epms-pro` (stdio).
 - **Libraries**: NetworkX 3.6.1, FAISS 1.13.2, sentence-transformers 3.2.1 (lazy-loaded), ChromaDB persistent client at `data/chroma_db/`, grpcio-tools 1.80.0 (Epic 8 stub regeneration).
-- **pre-commit installed** but USE `--no-verify` for orchestrator commits with manual AST + pytest validation.
+- **pre-commit installed**: commit WITH the hooks, never `--no-verify` (project instructions, section 9). If a hook modifies files, re-add and commit again.
 
 **Critical operational notes**:
-- Docker `epms-backend` container from old deployment auto-restarts and steals port 8080. Always `docker ps` and `docker stop epms-backend` if conflict.
+- The old Docker containers (`epms-backend`, `epms-db`) are retired (K1e). If they still exist on a machine, `docker stop epms-backend epms-db`: `epms-backend` auto-restarts and steals port 8080.
 - FAISS has AVX2 access violation on AMD Ryzen + Windows (DC-EPMS-001). Mitigated via `not slow` markers.
-- The `epms-db` container should stay running. If `Exited`, bring it back with `docker start epms-db` and wait for `docker inspect --format "{{.State.Health.Status}}" epms-db` = `healthy` before launching the backend.
 - Epic 8 stub regeneration: `.\scripts\gen_telemetry_proto_stubs.ps1` (worktree-aware, installs grpcio-tools on demand).
 
 ## 🎓 WORKING STYLE — "Fine Tuning Quirúrgico" (non-negotiable)
@@ -654,7 +657,7 @@ Hard rules for every PowerShell artifact, distilled across Batches 1+2+3+3.5+5 a
 ## 📜 CLOSING DISCIPLINE (Batch 3.5 Recovery lesson)
 
 - **Tag is not closure**. After tagging, verify with `git log --oneline --decorate -n 5` that the tag points to a NEW commit.
-- **Pre-commit hooks recursively modify**. Use `git commit --no-verify` for orchestrator commits IF (and only if) changes have already passed manual AST validation and pytest.
+- **Pre-commit hooks recursively modify**. Re-add the modified files and commit again; never `--no-verify`. If a hook fails, fix the cause.
 - **Honest failure reporting**. Every batch closure must report what was attempted but failed.
 - **Forensic tarball before destructive ops**. Save `.tar.gz` before any operation that rewrites git history.
 
@@ -668,8 +671,8 @@ Hard rules for every PowerShell artifact, distilled across Batches 1+2+3+3.5+5 a
 
 ## 🗂️ CONNECTORS / TOOLS
 
-- **Docker**: prefer `docker compose` (V2) over `docker-compose` (V1).
-- **Git**: always `--no-verify` on orchestrator commits with manual AST + pytest validation.
+- **Containers**: Podman (rootless, quadlets) for the twin stack, see deploy/dc-twin-infra.
+- **Git**: commit with the pre-commit hooks; never `--no-verify`.
 - **Tests**: `pytest -m "not slow" --tb=short` (slow markers exclude FAISS AVX2 issue).
 - **Browser**: http://127.0.0.1:8080/ for HMI smoke tests.
 - **MCP**: stdio server `dc-epms-pro` for Claude Desktop.
@@ -685,9 +688,8 @@ Hard rules for every PowerShell artifact, distilled across Batches 1+2+3+3.5+5 a
 
 1. **Verify state**: `git log --oneline -n 6` (HEAD must be `66d9eb2` or descendant — Diagram Rebuild B5). `git status` (expect a clean tree — `.ai/`, `logs/`, `.claude/settings.local.json` are gitignored since the 2026-06-10 hygiene session).
 2. **Bring up the stack**:
-   - `docker start epms-db` → wait for `docker inspect --format "{{.State.Health.Status}}" epms-db` = `healthy`.
-   - `python backend\main.py` (native, :8080) — confirm `curl http://127.0.0.1:8080/api/health` reports `postgres: up` / `database: dcepms`. If `down`, see DC-EPMS-DB-001.
-   - One-shot: `.\scripts\start.ps1`.
+   - Full stack: `podman machine start dc-twin`, then inside it `systemctl --user restart` the dc-twin units and `deploy/dc-twin-infra/scripts/healthcheck.sh` (see its README).
+   - Quick native loop: `python backend\main.py` (:8080, no database) or `.\scripts\start.ps1`.
 3. **Activate venv** for any test / CLI work: `.\.venv\Scripts\Activate.ps1`.
 4. **Read `docs/ROADMAP-V11.md`** — the live backlog. Tier 1 = demo readiness.
 5. **Wait for explicit GO** from Wilmer before starting any V11 work.
@@ -918,7 +920,7 @@ Hard rules for every PowerShell artifact, distilled across Batches 1+2+3+3.5+5 a
 
 ## 🚨 DO NOT TOUCH
 
-- `epms-db` Docker container (always running).
+- The Podman twin volumes `dc-twin-tsdb-data`, `dc-twin-agent-state`, `dc-twin-ollama` (database, audit log, model store).
 - `_legacy_backup/` directory (archived Batch 1+2 materials).
 - `.venv/` directory (regenerate via `pip install -e .[dev]` if needed).
 - Any commits older than `v0.5.0` (foundation, brittle).

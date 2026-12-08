@@ -35,7 +35,6 @@ if ($Stop) {
         $_.CommandLine -match "backend\\main.py|simulator.py"
     } | Stop-Process -Force -ErrorAction SilentlyContinue
 
-    docker stop epms-db 2>&1 | Out-Null
     Write-Ok "Services stopped"
     exit 0
 }
@@ -67,30 +66,9 @@ if ($Install) {
     }
 
     if (-not $Minimal) {
-        Write-Step "Starting PostgreSQL/TimescaleDB via Docker"
-        docker ps 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Err "Docker not running. Start Docker Desktop first."
-            exit 1
-        }
-
-        $dbRunning = docker ps --filter "name=epms-db" --format "{{.Names}}" 2>&1
-        $dbExists  = docker ps -a --filter "name=epms-db" --format "{{.Names}}" 2>&1
-
-        if ($dbRunning -eq "epms-db") {
-            Write-Ok "epms-db already running"
-        } elseif ($dbExists -eq "epms-db") {
-            docker start epms-db | Out-Null
-            Write-Ok "Started existing epms-db container"
-            Start-Sleep -Seconds 5
-        } else {
-            docker run -d --name epms-db --restart=always `
-                -e POSTGRES_PASSWORD=epms2026 -e POSTGRES_DB=epms `
-                -p 5432:5432 timescale/timescaledb:latest-pg16 | Out-Null
-            Write-Ok "Docker container epms-db created"
-            Start-Sleep -Seconds 8
-        }
-
+        # K1e (2026-12-08): no Docker database any more. The native loop
+        # runs in no-database mode; the full stack with TimescaleDB is the
+        # Podman twin in deploy/dc-twin-infra.
         Write-Step "Seeding RAG knowledge base"
         python scripts\seed_rag_v2.py
     }
@@ -113,13 +91,7 @@ if (-not (Test-Path ".venv")) {
 
 & .\.venv\Scripts\Activate.ps1
 
-$dbRunning = docker ps --filter "name=epms-db" --format "{{.Names}}" 2>&1
-if ($dbRunning -ne "epms-db") {
-    Write-Warn "PostgreSQL not running - starting it"
-    docker start epms-db 2>&1 | Out-Null
-    Start-Sleep -Seconds 3
-}
-Write-Ok "PostgreSQL container: epms-db"
+Write-Warn "Native loop: no database (no-database mode). Full stack: Podman twin, deploy/dc-twin-infra"
 
 try {
     $lm = Invoke-WebRequest -Uri "http://127.0.0.1:1234/v1/models" -TimeoutSec 2 -UseBasicParsing 2>&1

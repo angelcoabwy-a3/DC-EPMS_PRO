@@ -67,7 +67,9 @@ The database password is a file, never an environment value:
 
 Use quadlets: the Podman machine has no compose provider inside it.
 
-1. Stop the old Docker stack if it runs: it owns ports 8080 and 5432.
+1. The old Docker stack (root `docker-compose.yml`, containers
+   `epms-backend` and `epms-db`) was retired in K1e. If those containers
+   still exist on a machine, stop them: they own ports 8080 and 5432.
    `docker stop epms-backend epms-db`
 2. One machine for the twin (WSL2 gives it about half of the host RAM
    whatever `--memory` says):

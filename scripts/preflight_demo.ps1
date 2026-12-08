@@ -19,6 +19,10 @@
 #
 # Locked: 2026-05-24, v0.16.0 "Procedure Architect Universal".
 #
+# HISTORICAL since K1e (2026-12-08): the epms-db Docker container this
+# script checks was retired. The full stack is the Podman twin; use
+# deploy/dc-twin-infra/scripts/healthcheck.sh inside the dc-twin machine.
+#
 # File encoding: ASCII-only. PowerShell 5.1 on Windows interprets
 # files without BOM as cp1252 -- non-ASCII chars (box-drawing dashes,
 # accented vowels) trigger spurious "string missing terminator"

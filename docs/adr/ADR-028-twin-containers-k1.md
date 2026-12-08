@@ -130,3 +130,15 @@ found three defects and one environment limit. Fixed in K1d:
 Measured on the workstation: before the model loaded, the stack used about 0.9 GiB of the 7.5 GiB
 the machine sees; `gemma4:e2b` is 4.6 GB on disk; the copilot answered
 through Ollama with a `query_unified_graph` tool call.
+
+## Addendum 2 (2026-12-08): the old Docker stack is retired (K1e)
+
+With the twin running on the workstation, the root `docker-compose.yml`
+(TimescaleDB `latest-pg16` published on 5432 and the backend on 8080,
+both on non-internal networks) is removed from the repository. The
+containers `epms-backend` and `epms-db` are retired on the workstation
+with a separate operator script that dumps the database first and keeps
+the Docker volumes unless told otherwise. The native loop
+(`python backend\main.py`, `scripts/start.ps1`) now runs in no-database
+mode; the full stack with TimescaleDB is the twin. `CLAUDE.md` follows,
+including the commit rule (hooks always, never `--no-verify`).
