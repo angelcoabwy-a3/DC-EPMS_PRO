@@ -13,6 +13,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### DC-EPMS-101 (2026-12-08): copilot and topology UPS values from the plant model
+
+- **DC-EPMS-101 RESOLVED (HIGH)**: root cause traced. The physics
+  electrical module (`backend/physics/electrical.py`) is a UNIT model of
+  one Galaxy VX block (750 kVA / 600 kW), fed by the default telemetry
+  dict in `main._build_telemetry_dict_from_latest` (`ups_load_kw` 300.0).
+  The HLD nodes `ups_a` / `ups_b` of `GET /api/topology/state` showed
+  that unit value under the group label "UPS Bank A (8 x Trinergy
+  2500)", with the Galaxy VX double-conversion efficiency 0.96, and the
+  copilot tool `query_unified_graph` relayed it. The SLD reads the plant
+  model instead (`config/power_plant.yml` via the device controller):
+  8380 kW per path in normal 2N, 259 kW of UPS losses, efficiency 0.97.
+  Fix: the UPS and utility HLD nodes now read the same plant summary as
+  `GET /api/devices` (load, losses, efficiency = load / (load +
+  losses), SOC, runtime, UPS in service, on battery; utility = path
+  demand). Every HLD node now carries `model_scale` (`plant` or
+  `legacy_unit`) and `source`, and the copilot tool passes both on, so
+  the model can say which numbers are plant data. Without a plant model
+  the UPS nodes fall back to the unit value labelled `legacy_unit`.
+- **Latent bug fixed on the way**: `_node()` mapped string severities to
+  "ok", so the busway overload states ("warning" / "critical") computed
+  in `get_topology_state` never reached the response. Strings now pass
+  through.
+- **Found, not fixed (DC-EPMS-103, HIGH, open)**: the transformer, RPP
+  and busway HLD nodes are still the legacy unit-scale abstraction (one
+  800 A Starline busway, 1800 kVA transformer) and now visibly disagree
+  with the plant-scale UPS nodes. They are labelled `legacy_unit` with a
+  pointer to this entry. Closing it needs the HLD chain rebuilt on the
+  site model v2 (two RPPs of 5400 and 3600 kW and five busways per path)
+  and belongs with P6 (DC-EPMS-076) and DC-EPMS-095.
+- New tests: `tests/test_topology_plant_scale.py` (8).
+
 ### K1d (2026-12-08): first run on the workstation, bring-up fixes; v0.21.1
 
 Base `ec80b3d` (v0.21.0). ADR-028 addendum 1. The first start on the

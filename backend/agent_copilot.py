@@ -335,6 +335,11 @@ async def tool_query_unified_graph(args: dict) -> dict:
         "health": node.get("health"),
         "metrics": metrics,
         "physics_verified": is_verified,
+        # DC-EPMS-101: which model the numbers come from. "plant" = the
+        # power_plant.yml plant behind the SLD; "legacy_unit" = the older
+        # unit-scale physics abstraction (DC-EPMS-103).
+        "model_scale": node.get("model_scale"),
+        "source": node.get("source"),
         "redundancy_path": _redundancy_path_of(device_id),
         "neighbours": neighbours,
         "site_redundancy_mode": topology.get("redundancy_mode", "2N"),

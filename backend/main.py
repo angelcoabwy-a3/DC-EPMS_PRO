@@ -2169,6 +2169,54 @@ async def generate_mop_endpoint_deprecated(_payload: dict = Body(default={})):
 # ==============================================================
 #  Topology / Digital Twin endpoints (DÃ­a 6)
 # ==============================================================
+# DC-EPMS-101: the physics electrical module is a UNIT model (one Galaxy
+# VX 750 kVA / 600 kW block, see backend/physics/electrical.py and
+# DC-EPMS-095), while the HLD ups_a / ups_b nodes stand for the whole UPS
+# group of a path (8 x Trinergy 2500). Showing the unit value (300 kW)
+# under the group label made the copilot contradict the SLD. The UPS and
+# utility HLD nodes now read the plant model (config/power_plant.yml via
+# the device controller, the same object behind GET /api/devices). The
+# transformer, RPP and busway HLD nodes still come from the legacy unit
+# model and say so with model_scale = "legacy_unit" (DC-EPMS-103).
+MODEL_SCALE_PLANT = "plant"
+MODEL_SCALE_LEGACY = "legacy_unit"
+PLANT_SOURCE = "MODEL: config/power_plant.yml via the device controller (SIMULATED plant)"
+LEGACY_SOURCE = "legacy unit-scale physics model (DC-EPMS-103)"
+
+
+def _plant_paths() -> dict[str, dict]:
+    """Per-path summaries from the plant model, or {} when unavailable."""
+    getter = getattr(app.state, "device_controller_getter", None)
+    if getter is None:
+        return {}
+    try:
+        snap = getter().snapshot_all()
+    except Exception as exc:
+        log.debug("[topology] plant model unavailable: %s", exc)
+        return {}
+    return {str(p.get("path")): p for p in snap.get("paths", []) if p.get("path") in ("a", "b")}
+
+
+def _plant_ups_metrics(summary: dict) -> dict:
+    """HLD UPS-group metrics for one path, from the plant summary."""
+    load_kw = float(summary.get("it_load_kw", 0.0))
+    losses_kw = float(summary.get("ups_losses_kw", 0.0))
+    eff = load_kw / (load_kw + losses_kw) if load_kw > 0 and losses_kw >= 0 else None
+    return {
+        "load_kw": round(load_kw, 1),
+        "losses_kw": round(losses_kw, 1),
+        "eff": round(eff, 4) if eff is not None else None,
+        "soc": round(float(summary.get("battery_soc_pct", 100.0)) / 100.0, 3),
+        "battery_runtime_min": summary.get("battery_runtime_min"),
+        "ups_in_service": summary.get("ups_in_service"),
+        "ups_total": summary.get("ups_total"),
+        "capacity_kw": summary.get("ups_capacity_kw"),
+        "on_battery": bool(summary.get("on_battery", False)),
+        "active": bool(summary.get("bus_energized", True))
+        and not bool(summary.get("load_lost", False)),
+    }
+
+
 @app.get("/api/topology/state")
 async def get_topology_state():
     """Return current node states for HLD and LLD topology diagrams.
@@ -2192,13 +2240,63 @@ async def get_topology_state():
     hr = result.modules.get("heat_rejection")
 
     # Convert each module severity to node-friendly state
-    def _node(severity, health, metrics=None, label=""):
+    def _node(severity, health, metrics=None, label="", scale=MODEL_SCALE_LEGACY) -> dict:
         return {
-            "severity": severity.value if hasattr(severity, "value") else "ok",
+            "severity": (
+                severity.value
+                if hasattr(severity, "value")
+                else severity
+                if severity in ("ok", "warning", "critical")
+                else "ok"
+            ),
             "health": round(health, 2),
             "metrics": metrics or {},
             "label": label,
+            "model_scale": scale,
+            "source": PLANT_SOURCE if scale == MODEL_SCALE_PLANT else LEGACY_SOURCE,
         }
+
+    plant = _plant_paths()
+
+    def _ups_node(path: str, label: str) -> dict:
+        summary = plant.get(path)
+        if summary is not None:
+            m = _plant_ups_metrics(summary)
+            sev = "critical" if not m["active"] else ("warning" if m["on_battery"] else "ok")
+            return _node(sev, 1.0 if m["active"] else 0.0, m, label, MODEL_SCALE_PLANT)
+        # Plant model unavailable: the legacy unit value, labelled as such.
+        return _node(
+            elec.severity if elec else "ok",
+            elec.health if elec else 1.0,
+            {
+                "load_kw": elec.metrics.get("ups_load_kw", 0) if elec else 0,
+                "soc": elec.metrics.get("battery_soc", 1.0) if elec else 1.0,
+                "eff": elec.metrics.get("ups_efficiency_measured", 0.96) if elec else 0.96,
+                "active": True,
+            },
+            label,
+        )
+
+    def _utility_node(path: str, feed: str, legacy_kw: float, label: str) -> dict:
+        summary = plant.get(path)
+        if summary is not None:
+            ok = bool(summary.get("utility_ok", True))
+            return _node(
+                "ok" if ok else "critical",
+                1.0 if ok else 0.0,
+                {
+                    "kw": round(float(summary.get("demand_kw", 0.0)), 0) if ok else 0.0,
+                    "kv": 27.5,
+                    "feed": feed,
+                    "utility_ok": ok,
+                    "source_now": summary.get("source"),
+                },
+                label,
+                MODEL_SCALE_PLANT,
+            )
+        return _node(
+            util_severity, util_health, {"kw": round(legacy_kw, 0), "kv": 27.5, "feed": feed}, label
+        )
 
     # â"€â"€â"€ Dual utility feeds (2N) â"€â"€â"€
     # Total facility load split 50/50 between Feed A (North) and Feed B (South)
@@ -2283,18 +2381,8 @@ async def get_topology_state():
     # blocks of path A and "xfmr_a" for mv_xfmr_a (backend/site_roles.py
     # hld_key / hld_members; DC-EPMS-068).
     hld_nodes = {
-        "utility_north": _node(
-            util_severity,
-            util_health,
-            {"kw": round(feed_a_kw, 0), "kv": 27.5, "feed": "A"},
-            "Utility North (Feed A)",
-        ),
-        "utility_south": _node(
-            util_severity,
-            util_health,
-            {"kw": round(feed_b_kw, 0), "kv": 27.5, "feed": "B"},
-            "Utility South (Feed B)",
-        ),
+        "utility_north": _utility_node("a", "A", feed_a_kw, "Utility North (Feed A)"),
+        "utility_south": _utility_node("b", "B", feed_b_kw, "Utility South (Feed B)"),
         "xfmr_a": _node(
             elec.severity if elec else "ok",
             elec.health if elec else 1.0,
@@ -2315,28 +2403,8 @@ async def get_topology_state():
             },
             "Transformer B",
         ),
-        "ups_a": _node(
-            elec.severity if elec else "ok",
-            elec.health if elec else 1.0,
-            {
-                "load_kw": elec.metrics.get("ups_load_kw", 0) if elec else 0,
-                "soc": elec.metrics.get("battery_soc", 1.0) if elec else 1.0,
-                "eff": elec.metrics.get("ups_efficiency_measured", 0.96) if elec else 0.96,
-                "active": True,
-            },
-            "UPS Bank A (8 x Trinergy 2500)",
-        ),
-        "ups_b": _node(
-            elec.severity if elec else "ok",
-            elec.health if elec else 1.0,
-            {
-                "load_kw": elec.metrics.get("ups_load_kw", 0) if elec else 0,
-                "soc": elec.metrics.get("battery_soc", 1.0) if elec else 1.0,
-                "eff": elec.metrics.get("ups_efficiency_measured", 0.96) if elec else 0.96,
-                "active": True,
-            },
-            "UPS Bank B (8 x Trinergy 2500)",
-        ),
+        "ups_a": _ups_node("a", "UPS Bank A (8 x Trinergy 2500)"),
+        "ups_b": _ups_node("b", "UPS Bank B (8 x Trinergy 2500)"),
         "hall_1": _node(
             it.severity if it else "ok",
             it.health if it else 1.0,
