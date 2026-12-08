@@ -1,0 +1,5 @@
+# Files executed or parsed inside Linux (Podman machine, containers) must
+# keep LF on Windows checkouts (core.autocrlf=true): bash refuses CRLF
+# scripts and quadlet values would carry a trailing carriage return.
+deploy/dc-twin-infra/** text eol=lf
+*.sh text eol=lf

@@ -13,6 +13,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### K1a + K1b (2026-12-07): digital-twin containers and the 500 ms twin stream; v0.21.0
+
+Base `98093ab`. Decisions D24 (a), D25 (a), D26 (a); ADR-028.
+
+- **K1a infrastructure** in `deploy/dc-twin-infra/`: `compose.yaml`
+  (development, `podman compose`) and `quadlets/` (systemd user units)
+  for six containers: `tsdb` (TimescaleDB 2.31.0-pg16), `sim-engine`
+  (root Dockerfile, `EXTRAS=db,obs`, no RAG, no torch), `ui-3d` (Nginx
+  1.30.6 unprivileged, the only published port, 127.0.0.1:8080),
+  `ai-copilot` (Ollama 0.40.19 with `gemma4:e2b`, CPU), `modbus-sim` and
+  `gateway` (`edge/gateway-rs`, no Mosquitto). Networks are IEC 62443
+  zones of `config/design/network.yml`: `net-ot`, `net-dmz`, `net-ai`
+  internal, `net-ui` conduit C-06. Hardening: read-only root, all
+  capabilities dropped, no-new-privileges, pinned tags; documented
+  exceptions (tsdb entrypoint capabilities, Ollama container root mapped
+  by rootless Podman, LM Studio host profile egress). Password as a file
+  (`secrets/pg_password` or Podman secret `dc-twin-pg-password`).
+  `setup-host.sh` (build, secret, model pull, quadlet install, dry run)
+  and `healthcheck.sh` (port 8080 owner probe for the old Docker stack,
+  containers, read-only roots, internal networks, health through ui-3d),
+  both clean under shellcheck.
+- **K1b backend**: `WS /ws/telemetry` (`backend/telemetry_ws.py`), one
+  frame every 500 ms: plant read from the device controller every frame,
+  Kalman channels from the new Hermes live tap (re-sent only on a new
+  5 s tick, with `sim_tick_age_ms`), plant events once per connection.
+  No hot-aisle field, no substitute values when the tap is down. The
+  stream ticks the pipeline itself only when Hermes is idle, never
+  faster than 5 s. `GET /api/v1/health` is an alias of `/api/health`
+  (public, same DC-EPMS-071 payload). `PG_PASSWORD_FILE` support in
+  `main.py`. `modbus-sim` takes an optional bind host (default stays
+  127.0.0.1).
+- **DC-EPMS-096 RESOLVED (MEDIUM)**: the root `.dockerignore` excluded
+  all of `data/`, so any image built from the root Dockerfile had no MOP
+  Verification panel data (`data/mop_ups_bypass.json`,
+  `data/panel_training.json`) and an empty MOP library
+  (`data/corpus/`). The Dockerfile now copies the tracked runtime data;
+  `.dockerignore` keeps the rest of `data/` out and also drops the root
+  `node_modules/`, the Rust `target/` and the K1 secrets folder from the
+  build context. Render does not build from this Dockerfile, so the
+  public site was not affected.
+- **Found, not fixed (DC-EPMS-097, MEDIUM, open)**: Hermes
+  (`/api/hermes`) still sends a representative `legacy_kpi` frame with
+  `random.uniform` jitter when the live Kalman tap fails
+  (`hermes._telemetry_snapshot`), which conflicts with rule 8.3. The new
+  stream never relays it (tested); removing it from Hermes changes the
+  dashboard fallback and needs its own lot.
+- **Hook fixes in this lot**: ruff-format reformatted legacy lines of
+  `backend/hermes.py` (comment spacing and call layout, no behaviour
+  change); mypy no-any-return fixes in `hermes.latest_kalman_channels`
+  and `session_gate._extract_token` (typing only).
+- **Version 0.21.0** in `pyproject.toml`, `backend/__version__.py`,
+  `package.json`, `core/version.js` and `index.html`; the landing ADR
+  count moves to 27 (ADR-028). Local image tags follow the version.
+- **New `.gitattributes`**: `deploy/dc-twin-infra/**` and `*.sh` keep LF
+  on Windows checkouts (the repo uses `core.autocrlf=true`); bash inside
+  the Podman machine refuses CRLF scripts. Guarded by a test.
+- **Verified here (Linux sandbox)**: pytest 2436 passed, 9 skipped,
+  9 deselected, 3 pre-existing optimizer fixture errors (newer pytest on
+  Linux only); vitest 1103 / 68 files; `docker compose config` on both
+  compose files; `quadlet -dryrun` on both profiles (13 units each
+  generated); `nginx -t`; shellcheck; `cargo build` of the gateway.
+  Process-level smoke without containers: backend behind the same Nginx
+  config, `modbus-sim` on 0.0.0.0 and the gateway with the container
+  config; ingest answered 200 (18 batches), `/ws/telemetry` through Nginx
+  gave 6 frames in 2.56 s, channels only on the first frame, tick age
+  0 / 512 / 1018 / 1522 / 2025 / 2530 ms, about 33 KB per frame after
+  the first.
+- **Not verified**: no container was started (the sandbox has no
+  registry access); first run on the G14 with Podman Desktop, read-only
+  paths at runtime, GPU passthrough, host LM Studio reachability.
+
 ### Polish clean-up (2026-12-07): perf tests apart, Phase 1 provisioned, generator text; v0.20.0
 
 Base `502ee3d`.

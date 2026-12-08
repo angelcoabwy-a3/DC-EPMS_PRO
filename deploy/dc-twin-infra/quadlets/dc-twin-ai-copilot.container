@@ -1,0 +1,27 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# AI runtime (D25 a default): Ollama, internal net-ai only, CPU on the G14.
+
+[Unit]
+Description=DC-EPMS PRO twin: ai-copilot (Ollama runtime, net-ai)
+
+[Container]
+ContainerName=dc-twin-ai-copilot
+Image=docker.io/ollama/ollama:0.40.19
+Network=dc-twin-net-ai.network
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Environment=OLLAMA_HOST=0.0.0.0:11434
+Volume=dc-twin-ollama.volume:/root/.ollama
+Tmpfs=/tmp
+HealthCmd=ollama list
+HealthInterval=20s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=20s
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,6 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# IEC 62443: conduit C-06 toward the operator browser. Only ui-3d joins.
+
+[Network]
+NetworkName=dc-twin-net-ui
+Label=dc-twin.conduit=C-06

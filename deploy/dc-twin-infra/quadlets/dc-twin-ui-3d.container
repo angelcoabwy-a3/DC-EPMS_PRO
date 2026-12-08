@@ -1,0 +1,28 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# net-ui edge: the only published port, bound to the host loopback.
+
+[Unit]
+Description=DC-EPMS PRO twin: ui-3d (Nginx, conduit C-06)
+Requires=dc-twin-sim-engine.service
+After=dc-twin-sim-engine.service
+
+[Container]
+ContainerName=dc-twin-ui-3d
+Image=localhost/dc-twin-ui-3d:0.21.0
+Network=dc-twin-net-dmz.network
+Network=dc-twin-net-ui.network
+PublishPort=127.0.0.1:8080:8080
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Tmpfs=/tmp
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/nginx-health
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

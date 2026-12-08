@@ -1,0 +1,14 @@
+# DC-EPMS PRO - K1 ui-3d: Nginx reverse proxy, the only published port.
+#
+#   podman build -f deploy/dc-twin-infra/containers/ui-3d/Containerfile \
+#     -t localhost/dc-twin-ui-3d:0.21.0 deploy/dc-twin-infra/containers/ui-3d
+#
+# Pinned tag (verified on Docker Hub 2026-12-07; never "latest"):
+#   nginxinc/nginx-unprivileged:1.30.6-alpine3.24  (stable branch, UID 101, port 8080)
+
+ARG NGINX_IMAGE=docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine3.24
+FROM ${NGINX_IMAGE}
+LABEL org.opencontainers.image.title="dc-twin-ui-3d" \
+      org.opencontainers.image.description="DC-EPMS PRO DMZ edge proxy toward the operator browser (K1)"
+COPY default.conf /etc/nginx/conf.d/default.conf
+EXPOSE 8080

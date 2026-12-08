@@ -1,0 +1,47 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# Z-DMZ: DC-EPMS PRO backend and simulator. Bridges net-ot (conduit C-05)
+# and net-ai. OPTIONAL profile lmstudio-host (D25 a): LM Studio on the
+# host through dc-twin-net-host-llm (documented isolation exception).
+# setup-host.sh --ai lmstudio-host installs this file instead of the
+# default one and does not install dc-twin-ai-copilot.container.
+
+[Unit]
+Description=DC-EPMS PRO twin: sim-engine (backend + simulator, Z-DMZ)
+Requires=dc-twin-tsdb.service
+After=dc-twin-tsdb.service
+
+[Container]
+ContainerName=dc-twin-sim-engine
+Image=localhost/dc-twin-sim-engine:0.21.0
+Network=dc-twin-net-ot.network
+Network=dc-twin-net-dmz.network
+Network=dc-twin-net-ai.network
+Network=dc-twin-net-host-llm.network
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Environment=PG_HOST=dc-twin-tsdb
+Environment=PG_PORT=5432
+Environment=PG_DB=dcepms
+Environment=PG_USER=epms
+Environment=PG_PASSWORD_FILE=/run/secrets/pg_password
+Environment=LM_STUDIO_URL=http://host.containers.internal:1234
+Environment=DC_EPMS_USE_SIMULATOR=1
+Environment=FAISS_NO_AVX2=1
+Secret=dc-twin-pg-password,type=mount,target=pg_password
+Volume=dc-twin-agent-state.volume:/app/data/agent_state
+Tmpfs=/tmp
+Tmpfs=/app/logs
+Tmpfs=/app/data/tech_assist_uploads
+HealthCmd=curl --fail --silent --max-time 4 http://127.0.0.1:8080/api/v1/health
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=6
+HealthStartPeriod=60s
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

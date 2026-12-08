@@ -1,0 +1,7 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# IEC 62443: Z-OT-SCADA (config/design/network.yml). Internal: no route outside.
+
+[Network]
+NetworkName=dc-twin-net-ot
+Internal=true
+Label=dc-twin.zone=Z-OT-SCADA

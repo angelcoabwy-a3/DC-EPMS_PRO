@@ -1,0 +1,66 @@
+# dc-epms-gateway - K1 CONTAINER profile (deploy/dc-twin-infra).
+#
+# Same register map as edge/gateway-rs/gateway.toml (a pytest parity
+# check fails if the channels drift). Only the endpoints change: the
+# device is the modbus-sim container and the ingest URL is sim-engine,
+# both reached over the internal OT network net-ot.
+#
+# Original bench header follows.
+# dc-epms-gateway - BENCH profile (modbus-sim on localhost).
+#
+# Register map mirrors sim::bench_profile(). With a real PLC: change
+# [device], adjust registers/scales to the device's point map, and
+# drop `quality = "simulated"` so channels travel as GOOD.
+#
+# STRICT SI: scale/offset must land values in SI units (V, K, m^3/s).
+# AC frequency word is fixed centi-hertz by convention (config.rs).
+
+site_id = "a3-alpha-toronto"
+backend_ingest_url = "http://dc-twin-sim-engine:8080/api/telemetry/ingest/proto"
+poll_period_ms = 1000
+
+[device]
+host = "dc-twin-modbus-sim"
+port = 1502
+unit_id = 1
+timeout_ms = 2000
+
+# --- Phase 2 Building D - 800 VDC unipolar TN-S bus (NO phases) ------
+[[channels]]
+name = "dc_bus_d_voltage"
+asset_id = "dc_bus_d"
+kind = "dc_unipolar_voltage"
+register = 0
+scale = 0.1                 # deci-volt register -> V
+quality = "simulated"
+
+# --- Phase 2 Building D - 35 kV utility intake (AC, 3-phase) ---------
+[[channels]]
+name = "utility_d_mv_voltage"
+asset_id = "utility_intake_d"
+kind = "ac_three_phase_voltage"
+bus_segment = "utility_mv"
+register = 10               # words: v_ab, v_bc, v_ca, freq(cHz)
+scale = 1.0                 # volt register -> V
+quality = "simulated"
+
+# --- DLC loop - supply temperature + dewpoint -> ATD -----------------
+# v1 schema REQUIRES approach-to-dewpoint at TEMP_DLC_SUPPLY (RFC 3.4):
+# this kind reads TWO registers (temp, dewpoint) and ships the ATD.
+[[channels]]
+name = "dlc_supply_temperature"
+asset_id = "cdu_a_01"
+kind = "temperature_dlc_supply"
+register = 20               # words: temp(cK), dewpoint(cK)
+scale = 0.01                # centi-kelvin register -> K
+quality = "simulated"
+
+# --- DLC loop - secondary flow ---------------------------------------
+[[channels]]
+name = "dlc_loop_flow"
+asset_id = "chw_loop_a"
+kind = "flow"
+coolant_loop = "secondary"
+register = 30
+scale = 0.00001             # 1e-5 m^3/s units -> m^3/s
+quality = "simulated"

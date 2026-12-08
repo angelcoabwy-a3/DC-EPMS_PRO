@@ -1,0 +1,4 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+
+[Volume]
+VolumeName=dc-twin-ollama

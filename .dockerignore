@@ -85,7 +85,13 @@ dist/
 *.whl
 
 # ─── Database persistent data (mounted as volume, not baked) ─────────────────
-data/
+# Everything under data/ stays out EXCEPT the tracked runtime files the
+# backend reads at startup (DC-EPMS-096: MOP Verification and the MOP
+# library were empty inside the image).
+data/*
+!data/corpus/
+!data/mop_ups_bypass.json
+!data/panel_training.json
 chroma_db/
 data/chroma_db/
 
@@ -157,3 +163,10 @@ backend/physics__init__.py
 *.tmp
 *.temp
 nul
+
+# ─── K1 (deploy/dc-twin-infra) build-context hygiene ─────────────────────────
+# Root node_modules (vitest) and the local Rust target dir are never part
+# of an image; the K1 secrets folder must never reach a build context.
+node_modules/
+edge/gateway-rs/target/
+deploy/dc-twin-infra/secrets/

@@ -1,0 +1,35 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# Z-DMZ historian. Exception: five capabilities so the PostgreSQL
+# entrypoint can initialise the volume and drop to the postgres user.
+
+[Unit]
+Description=DC-EPMS PRO twin: TimescaleDB historian (Z-DMZ)
+
+[Container]
+ContainerName=dc-twin-tsdb
+Image=docker.io/timescale/timescaledb:2.31.0-pg16
+Network=dc-twin-net-dmz.network
+ReadOnly=true
+DropCapability=all
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+NoNewPrivileges=true
+Environment=POSTGRES_DB=dcepms
+Environment=POSTGRES_USER=epms
+Environment=POSTGRES_PASSWORD_FILE=/run/secrets/pg_password
+Environment=TIMESCALEDB_TELEMETRY=off
+Secret=dc-twin-pg-password,type=mount,target=pg_password
+Volume=dc-twin-tsdb-data.volume:/var/lib/postgresql/data
+Tmpfs=/var/run/postgresql
+Tmpfs=/tmp
+HealthCmd=pg_isready -U epms -d dcepms
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=6
+HealthStartPeriod=30s
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

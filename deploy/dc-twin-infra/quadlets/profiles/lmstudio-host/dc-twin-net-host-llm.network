@@ -1,0 +1,7 @@
+# DC-EPMS PRO - K1 quadlet, OPTIONAL profile lmstudio-host (D25 a).
+# Documented isolation exception: NOT internal, so sim-engine can reach
+# LM Studio on the host. Only sim-engine joins this network.
+
+[Network]
+NetworkName=dc-twin-net-host-llm
+Label=dc-twin.exception=host-llm-egress

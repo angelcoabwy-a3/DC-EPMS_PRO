@@ -1,0 +1,26 @@
+# DC-EPMS PRO - K1 optional AI profile: LM Studio on the host (D25 a).
+#
+#   podman compose -f compose.yaml -f compose.lmstudio-host.yaml up -d
+#
+# Documented isolation exception: sim-engine joins one extra network that
+# is NOT internal, so it can reach LM Studio on the host. Nothing else
+# joins it. The Ollama container is switched off in this profile.
+#
+# Not verified yet: reaching Windows LM Studio from the Podman machine on
+# WSL2 may need LM Studio to listen beyond 127.0.0.1 ("serve on local
+# network"). healthcheck.sh reports the gemma probe either way.
+
+services:
+  sim-engine:
+    environment:
+      LM_STUDIO_URL: http://host.containers.internal:1234
+    networks: [net-ot, net-dmz, net-ai, net-host-llm]
+
+  ai-copilot:
+    profiles: [disabled]
+
+networks:
+  net-host-llm:
+    name: dc-twin-net-host-llm
+    x-iec62443:
+      exception: Egress from sim-engine to the host LLM runtime (D25 a optional profile).

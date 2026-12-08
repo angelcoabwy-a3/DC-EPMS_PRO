@@ -20,6 +20,10 @@
 
 ARG PYTHON_VERSION=3.12.10
 ARG EXTRAS="db,rag,obs"
+# K1 (deploy/dc-twin-infra): the sim-engine image builds with
+# EXTRAS="db,obs" and INSTALL_TORCH=0. No backend module imports torch;
+# it only arrives through the rag extra (sentence-transformers).
+ARG INSTALL_TORCH=1
 
 # =============================================================================
 # Stage 1: BUILDER
@@ -27,6 +31,7 @@ ARG EXTRAS="db,rag,obs"
 FROM python:${PYTHON_VERSION}-slim-bookworm AS builder
 
 ARG EXTRAS
+ARG INSTALL_TORCH
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -58,9 +63,11 @@ RUN mkdir -p backend && \
 # the default GPU torch. Saves ~3.5 GB.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip setuptools wheel && \
-    pip install --index-url https://download.pytorch.org/whl/cpu \
-        torch==2.5.1+cpu \
-        torchvision==0.20.1+cpu
+    if [ "${INSTALL_TORCH}" = "1" ]; then \
+        pip install --index-url https://download.pytorch.org/whl/cpu \
+            torch==2.5.1+cpu \
+            torchvision==0.20.1+cpu; \
+    fi
 
 # Install rest of dependencies. --extra-index-url ensures torch can still
 # be resolved from CPU index if any transitive dep tries to upgrade it.
@@ -126,6 +133,9 @@ WORKDIR /app
 COPY --chown=epms:epms backend/ ./backend/
 COPY --chown=epms:epms config/ ./config/
 COPY --chown=epms:epms frontend/ ./frontend/
+# Tracked runtime data (MOP Verification panel + MOP corpus). The
+# .dockerignore keeps only these paths out of data/ (DC-EPMS-096).
+COPY --chown=epms:epms data/ ./data/
 COPY --chown=epms:epms pyproject.toml ./
 
 RUN mkdir -p /app/data /app/logs && \

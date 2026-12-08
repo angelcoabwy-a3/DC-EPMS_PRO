@@ -1,0 +1,188 @@
+# DC-EPMS PRO - K1 digital-twin containers (development: podman compose).
+#
+# Production-shaped twin of quadlets/ (same images, networks, hardening;
+# tests/test_dc_twin_infra.py keeps both in step). One stack at a time:
+# compose and quadlets use the same network, volume and container names.
+#
+#   cd deploy/dc-twin-infra
+#   ./scripts/setup-host.sh --mode compose     # build images, secret, model
+#   podman compose up -d
+#   ./scripts/healthcheck.sh
+#
+# AI runtime (D25 a): Ollama in net-ai by default. Host LM Studio is an
+# optional profile with a documented isolation exception:
+#   podman compose -f compose.yaml -f compose.lmstudio-host.yaml up -d
+#
+# Zones follow config/design/network.yml (IEC 62443). Each network says
+# which zone or conduit it implements under x-iec62443; the test checks
+# the ids exist there and that every service bridging two networks maps
+# to a declared conduit.
+
+name: dc-twin
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # -- Z-DMZ: historian --------------------------------------------------
+  tsdb:
+    <<: *hardening
+    image: docker.io/timescale/timescaledb:2.31.0-pg16
+    container_name: dc-twin-tsdb
+    # Documented exception: the PostgreSQL entrypoint initialises the
+    # data directory as root, then drops to the postgres user. Without
+    # these five capabilities initdb cannot chown the fresh volume.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: dcepms
+      POSTGRES_USER: epms
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      TIMESCALEDB_TELEMETRY: "off"
+    secrets: [pg_password]
+    volumes:
+      - dc-twin-tsdb-data:/var/lib/postgresql/data
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    networks: [net-dmz]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epms -d dcepms"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # -- Z-DMZ: DC-EPMS PRO backend + simulator ----------------------------
+  sim-engine:
+    <<: *hardening
+    image: localhost/dc-twin-sim-engine:0.21.0
+    container_name: dc-twin-sim-engine
+    environment:
+      PG_HOST: dc-twin-tsdb
+      PG_PORT: "5432"
+      PG_DB: dcepms
+      PG_USER: epms
+      PG_PASSWORD_FILE: /run/secrets/pg_password
+      LM_STUDIO_URL: http://dc-twin-ai-copilot:11434
+      DC_EPMS_USE_SIMULATOR: "1"
+      FAISS_NO_AVX2: "1"
+    secrets: [pg_password]
+    volumes:
+      - dc-twin-agent-state:/app/data/agent_state
+    tmpfs:
+      - /tmp
+      - /app/logs
+      - /app/data/tech_assist_uploads
+    networks: [net-ot, net-dmz, net-ai]
+    depends_on:
+      tsdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  # -- net-ui edge: the only published port (loopback on the host) ------
+  ui-3d:
+    <<: *hardening
+    image: localhost/dc-twin-ui-3d:0.21.0
+    container_name: dc-twin-ui-3d
+    tmpfs:
+      - /tmp
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [net-dmz, net-ui]
+    depends_on:
+      sim-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # -- AI runtime (D25 a): Ollama, CPU on the G14 ------------------------
+  ai-copilot:
+    <<: *hardening
+    image: docker.io/ollama/ollama:0.40.19
+    container_name: dc-twin-ai-copilot
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - dc-twin-ollama:/root/.ollama
+    tmpfs:
+      - /tmp
+    networks: [net-ai]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # -- Z-OT-SCADA bench: field device stand-in (SIMULATED quality) -------
+  modbus-sim:
+    <<: *hardening
+    image: localhost/dc-twin-modbus-sim:0.21.0
+    container_name: dc-twin-modbus-sim
+    networks: [net-ot]
+    restart: unless-stopped
+
+  # -- Z-OT-SCADA: OT bridge (D24 a, gateway-rs, no Mosquitto) -----------
+  gateway:
+    <<: *hardening
+    image: localhost/dc-twin-gateway:0.21.0
+    container_name: dc-twin-gateway
+    networks: [net-ot]
+    depends_on:
+      modbus-sim:
+        condition: service_started
+      sim-engine:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  net-ot:
+    name: dc-twin-net-ot
+    internal: true
+    x-iec62443:
+      zone: Z-OT-SCADA
+      note: Bench collapse. modbus-sim stands in for field devices of several OT zones.
+  net-dmz:
+    name: dc-twin-net-dmz
+    internal: true
+    x-iec62443:
+      zone: Z-DMZ
+  net-ai:
+    name: dc-twin-net-ai
+    internal: true
+    x-iec62443:
+      zone: Z-DMZ
+      note: Separate segment inside the DMZ for the model runtime.
+  net-ui:
+    name: dc-twin-net-ui
+    x-iec62443:
+      conduit: C-06
+      note: Operator browser side. Only ui-3d attaches; its port binds to 127.0.0.1.
+
+volumes:
+  dc-twin-tsdb-data:
+    name: dc-twin-tsdb-data
+  dc-twin-agent-state:
+    name: dc-twin-agent-state
+  dc-twin-ollama:
+    name: dc-twin-ollama
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password

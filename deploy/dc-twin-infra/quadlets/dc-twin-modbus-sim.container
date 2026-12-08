@@ -1,0 +1,19 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# Bench field device (SIMULATED quality), internal net-ot only.
+
+[Unit]
+Description=DC-EPMS PRO twin: modbus-sim (bench field device, net-ot)
+
+[Container]
+ContainerName=dc-twin-modbus-sim
+Image=localhost/dc-twin-modbus-sim:0.21.0
+Network=dc-twin-net-ot.network
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

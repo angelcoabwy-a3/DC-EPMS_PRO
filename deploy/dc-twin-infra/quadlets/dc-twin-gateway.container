@@ -1,0 +1,21 @@
+# DC-EPMS PRO - K1 quadlet (Podman rootless). Twin of compose.yaml; see README.md.
+# OT bridge (D24 a): gateway-rs polls modbus-sim, posts to sim-engine.
+
+[Unit]
+Description=DC-EPMS PRO twin: gateway (gateway-rs OT bridge, net-ot)
+Requires=dc-twin-modbus-sim.service dc-twin-sim-engine.service
+After=dc-twin-modbus-sim.service dc-twin-sim-engine.service
+
+[Container]
+ContainerName=dc-twin-gateway
+Image=localhost/dc-twin-gateway:0.21.0
+Network=dc-twin-net-ot.network
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

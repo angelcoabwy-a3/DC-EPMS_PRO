@@ -1,0 +1,50 @@
+# DC-EPMS PRO - K1 OT bridge images (D24 a): edge/gateway-rs, no Mosquitto.
+#
+# One Containerfile, two final stages:
+#   --target gateway     dc-epms-gateway (Modbus TCP poll -> proto ingest)
+#   --target modbus-sim  bench field-device stand-in (SIMULATED quality)
+#
+# Build context MUST be the repository root: build.rs compiles the
+# canonical schema at backend/telemetry_proto/v1/telemetry.proto.
+#
+#   podman build -f deploy/dc-twin-infra/containers/gateway/Containerfile \
+#     --target gateway -t localhost/dc-twin-gateway:0.21.0 .
+#
+# Pinned tags (verified on Docker Hub 2026-12-07; never "latest"):
+#   rust:1.99.1-slim-bookworm      (edition 2024 needs Rust 1.85 or newer)
+#   debian:bookworm-20261123-slim
+
+ARG RUST_IMAGE=docker.io/library/rust:1.99.1-slim-bookworm
+ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-20261123-slim
+
+FROM ${RUST_IMAGE} AS builder
+WORKDIR /src
+COPY backend/telemetry_proto/v1/telemetry.proto backend/telemetry_proto/v1/telemetry.proto
+COPY edge/gateway-rs/Cargo.toml edge/gateway-rs/Cargo.lock edge/gateway-rs/build.rs edge/gateway-rs/
+COPY edge/gateway-rs/src edge/gateway-rs/src
+WORKDIR /src/edge/gateway-rs
+RUN cargo build --release --locked --bins
+
+FROM ${RUNTIME_IMAGE} AS runtime-base
+# ca-certificates only; the gateway speaks plain HTTP on the internal
+# network and needs nothing else. Non-root fixed UID.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10002 ot \
+    && useradd --system --uid 10002 --gid ot --shell /usr/sbin/nologin --no-create-home ot
+USER 10002:10002
+
+FROM runtime-base AS gateway
+LABEL org.opencontainers.image.title="dc-twin-gateway" \
+      org.opencontainers.image.description="DC-EPMS PRO OT bridge: Modbus TCP to proto ingest (K1, D24 a)"
+COPY --from=builder /src/edge/gateway-rs/target/release/dc-epms-gateway /usr/local/bin/dc-epms-gateway
+COPY deploy/dc-twin-infra/containers/gateway/gateway.container.toml /etc/dc-twin/gateway.toml
+ENTRYPOINT ["/usr/local/bin/dc-epms-gateway", "/etc/dc-twin/gateway.toml"]
+
+FROM runtime-base AS modbus-sim
+LABEL org.opencontainers.image.title="dc-twin-modbus-sim" \
+      org.opencontainers.image.description="DC-EPMS PRO bench Modbus TCP device, SIMULATED values (K1)"
+COPY --from=builder /src/edge/gateway-rs/target/release/modbus_sim /usr/local/bin/modbus-sim
+EXPOSE 1502
+ENTRYPOINT ["/usr/local/bin/modbus-sim", "1502", "0.0.0.0"]
